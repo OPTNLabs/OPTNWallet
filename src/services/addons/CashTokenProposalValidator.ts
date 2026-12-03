@@ -15,7 +15,8 @@ export type CashTokenValidationResult =
 
 /** Consensus bounds from BCH CashTokens encoding. */
 export const MAX_CASHTOKEN_AMOUNT = 9_223_372_036_854_775_807n;
-export const MAX_NFT_COMMITMENT_HEX_LENGTH = 80;
+/** 128 bytes: the commitment limit P2S raised to at the May 2026 upgrade. */
+export const MAX_NFT_COMMITMENT_HEX_LENGTH = 256;
 
 function nftKey(nft: NftState): string {
   return `${nft.category}:${nft.capability}:${nft.commitment}`;
