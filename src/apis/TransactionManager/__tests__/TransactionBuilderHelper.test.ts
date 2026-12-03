@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeCashAddress } from '@bitauth/libauth';
 
-import { TOKEN_OUTPUT_SATS } from '../../../utils/constants';
 import TransactionBuilderHelper from '../TransactionBuilderHelper';
 import KeyService from '../../../services/KeyService';
 
@@ -131,6 +131,11 @@ describe('TransactionBuilderHelper', () => {
     mockedKeyService.fetchAddressPrivateKey.mockResolvedValue(
       Uint8Array.from([1, 2, 3])
     );
+    const dest = encodeCashAddress({
+      payload: Uint8Array.from([0x33, ...new Uint8Array(19).fill(0x44)]),
+      prefix: 'bitcoincash',
+      type: 'p2pkhWithTokens',
+    }).address;
 
     const helper = TransactionBuilderHelper();
     const tx = await helper.buildTransaction(
@@ -141,14 +146,20 @@ describe('TransactionBuilderHelper', () => {
           tx_hash: 'a'.repeat(64),
           tx_pos: 0,
           value: 1000,
-          token: { category: 'cat', amount: '5' as unknown as number },
+          token: {
+            category: 'ab'.repeat(32),
+            amount: '5' as unknown as number,
+          },
         },
       ],
       [
         {
-          recipientAddress: 'bitcoincash:qdest',
+          recipientAddress: dest,
           amount: 1,
-          token: { category: 'cat', amount: '3' as unknown as number },
+          token: {
+            category: 'ab'.repeat(32),
+            amount: '3' as unknown as number,
+          },
         },
       ]
     );
@@ -163,14 +174,55 @@ describe('TransactionBuilderHelper', () => {
     expect(addedInput.txid).toBe('a'.repeat(64));
     expect(addedInput.vout).toBe(0);
     expect(addedInput.satoshis).toBe(1000n);
-    expect(addedInput.token).toEqual({ category: 'cat', amount: 5n });
+    expect(addedInput.token).toEqual({
+      category: 'ab'.repeat(32),
+      amount: 5n,
+    });
 
     const addedOutput = builder.addOutputs.mock.calls[0][0][0];
     expect(addedOutput).toEqual({
-      to: 'bitcoincash:qdest',
-      amount: BigInt(TOKEN_OUTPUT_SATS),
-      token: { category: 'cat', amount: 3n },
+      to: dest,
+      amount: 651n,
+      token: { category: 'ab'.repeat(32), amount: 3n },
     });
+  });
+
+  it('sizes a 128-byte NFT commitment output from its own dust', async () => {
+    mockedKeyService.fetchAddressPrivateKey.mockResolvedValue(
+      Uint8Array.from([1, 2, 3])
+    );
+    const dest = encodeCashAddress({
+      payload: Uint8Array.from([0x33, ...new Uint8Array(19).fill(0x44)]),
+      prefix: 'bitcoincash',
+      type: 'p2pkhWithTokens',
+    }).address;
+
+    const helper = TransactionBuilderHelper();
+    await helper.buildTransaction(
+      [
+        {
+          address: 'bitcoincash:qsource',
+          height: 0,
+          tx_hash: 'a'.repeat(64),
+          tx_pos: 0,
+          value: 5000,
+        },
+      ],
+      [
+        {
+          recipientAddress: dest,
+          amount: 1000,
+          token: {
+            category: 'ab'.repeat(32),
+            amount: 0,
+            nft: { capability: 'none', commitment: 'cd'.repeat(128) },
+          },
+        },
+      ]
+    );
+
+    const addedOutput = txBuilderInstances[0].addOutputs.mock.calls[0][0][0];
+    expect(addedOutput.amount).toBe(1035n);
   });
 
   it('buildTransaction sets locktime for contract functions that use time keywords', async () => {

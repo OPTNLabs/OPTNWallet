@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { encodeCashAddress } from '@bitauth/libauth';
+import { encodeBase58Address, encodeCashAddress } from '@bitauth/libauth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UTXO } from '../../../../types/types';
 import type { RootState } from '../../../../state/store';
@@ -65,6 +65,7 @@ vi.mock('../../fusionSpendPolicy', () => ({
   applySpendOnlyFusedPolicy: (_wallet: number, coins: UTXO[]) => coins,
 }));
 
+const BASE58 = encodeBase58Address('p2pkh', new Uint8Array(20).fill(0x33));
 const ADDRESS = encodeCashAddress({
   prefix: 'bchtest',
   type: 'p2pkh',
@@ -263,6 +264,226 @@ describe('retained Simple Send hold adapter', () => {
     expect(result.current.mode).toBe('sent');
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(mocks.sign).not.toHaveBeenCalled();
+  });
+
+  it('rejects a legacy base58 token recipient instead of crashing during render', async () => {
+    mocks.state.wallet_id.networkType =
+      'mainnet' as RootState['wallet_id']['networkType'];
+    mocks.state.network.currentNetwork = 'mainnet';
+    const { result } = await setup([FREE]);
+    act(() => {
+      result.current.setAssetType('ft');
+      result.current.setSelectedCategory(FREE);
+      result.current.setAmountToken('1');
+      result.current.setRecipient(BASE58);
+    });
+    expect(result.current.tokenOutputMinSats).toBe(0);
+    await act(async () => {
+      await result.current.doReview();
+    });
+    expect(result.current.mode).toBe('error');
+    expect(result.current.error).toMatch(/CashAddr/);
+    expect(mocks.planner).not.toHaveBeenCalled();
+  });
+
+  it('keeps the token output field as entered instead of rewriting it', async () => {
+    const { result } = await setup([FREE]);
+    act(() => {
+      result.current.setAssetType('ft');
+      result.current.setSelectedCategory(FREE);
+      result.current.setAmountToken('1');
+      result.current.setRecipient(ADDRESS);
+    });
+    await waitFor(() => expect(result.current.tokenOutputMinSats).toBe(651));
+    expect(result.current.tokenOutputBch).toBe('');
+    act(() => {
+      result.current.setTokenOutputBch('0.00000100');
+    });
+    expect(result.current.tokenOutputBch).toBe('0.00000100');
+  });
+
+  it('sizes a blank-commitment NFT preview from the coin review will spend', async () => {
+    const category = '11'.repeat(32);
+    const nft = (tx_hash: string, bytes: number): UTXO => ({
+      tx_hash,
+      tx_pos: 0,
+      amount: 5000,
+      value: 5000,
+      height: 1,
+      address: ADDRESS,
+      token: {
+        category,
+        amount: 0,
+        nft: { capability: 'none', commitment: 'cd'.repeat(bytes) },
+      },
+    });
+    mocks.fetch.mockResolvedValue({
+      allUtxos: coins,
+      tokenUtxos: [nft(FROZEN, 40), nft(FREE, 128)],
+    });
+    const { result } = renderHook(() => useSimpleSend());
+    await waitFor(() => expect(result.current.dbUtxos).toHaveLength(3));
+    act(() => {
+      result.current.setAssetType('nft');
+      result.current.setSelectedCategory(category);
+      result.current.setRecipient(ADDRESS);
+    });
+    // The 40-byte NFT is frozen; the free 128-byte one is what review spends.
+    await waitFor(() => expect(result.current.tokenOutputMinSats).toBe(1035));
+  });
+
+  it('reviews a blank token output field using the computed minimum', async () => {
+    const category = '22'.repeat(32);
+    const tokenCoin: UTXO = {
+      tx_hash: '33'.repeat(32),
+      tx_pos: 0,
+      amount: 5000,
+      value: 5000,
+      height: 1,
+      address: ADDRESS,
+      token: { category, amount: 5 },
+    };
+    mocks.fetch.mockResolvedValue({
+      allUtxos: coins,
+      tokenUtxos: [tokenCoin],
+    });
+    mocks.planner.mockImplementation(() => ({
+      makeTokenOutputForRecipientFT: () => ({
+        recipientAddress: ADDRESS,
+        amount: 0,
+        token: { category, amount: 1n },
+      }),
+      makeTokenChangeOutputFT: () => ({
+        recipientAddress: ADDRESS,
+        amount: 0,
+        token: { category, amount: 4n },
+      }),
+      addBchInputsUntilBuild: async () => ({
+        ok: true,
+        inputs: [tokenCoin],
+        rawTx: 'unsigned-fixture',
+        feeSats: 100,
+        totalSats: 1000,
+        finalOutputs: [],
+      }),
+    }));
+
+    const { result } = await setup([FREE]);
+    act(() => {
+      result.current.setAssetType('ft');
+      result.current.setSelectedCategory(category);
+      result.current.setAmountToken('1');
+      result.current.setRecipient(ADDRESS);
+    });
+    await waitFor(() => expect(result.current.tokenOutputMinSats).toBe(651));
+    expect(result.current.tokenOutputBch).toBe('');
+
+    await act(async () => {
+      await result.current.doReview();
+    });
+    expect(result.current.mode).toBe('review');
+    expect(mocks.planner).toHaveBeenCalledWith(
+      expect.objectContaining({ tokenOutputSats: 651 })
+    );
+  });
+
+  it('validates a typed token output against the NFT review actually selects', async () => {
+    const category = '11'.repeat(32);
+    const nft = (tx_hash: string, bytes: number): UTXO => ({
+      tx_hash,
+      tx_pos: 0,
+      amount: 5000,
+      value: 5000,
+      height: 1,
+      address: ADDRESS,
+      token: {
+        category,
+        amount: 0,
+        nft: { capability: 'none', commitment: 'cd'.repeat(bytes) },
+      },
+    });
+    mocks.fetch.mockResolvedValue({
+      allUtxos: coins,
+      tokenUtxos: [nft(FREE, 40), nft(PLEDGED, 128)],
+    });
+    // The preview sees PLEDGED as held, so it sizes the 40-byte FREE NFT.
+    const { result } = await setup([PLEDGED]);
+    act(() => {
+      result.current.setAssetType('nft');
+      result.current.setSelectedCategory(category);
+      result.current.setRecipient(ADDRESS);
+    });
+    await waitFor(() => expect(result.current.tokenOutputMinSats).toBe(771));
+    act(() => {
+      result.current.setTokenOutputBch('0.00000700');
+    });
+
+    // At review time FREE is frozen, so review picks the 128-byte PLEDGED NFT.
+    mocks.invoke.mockResolvedValue([{ txid: FREE, vout: 0, reason: 'user' }]);
+    await act(async () => {
+      await result.current.doReview();
+    });
+    expect(result.current.mode).toBe('error');
+    expect(result.current.error).toContain('1035');
+    expect(mocks.planner).not.toHaveBeenCalled();
+  });
+
+  it('accepts a typed amount that fits the NFT unfrozen before review', async () => {
+    const category = '44'.repeat(32);
+    const nft = (tx_hash: string, bytes: number): UTXO => ({
+      tx_hash,
+      tx_pos: 0,
+      amount: 5000,
+      value: 5000,
+      height: 1,
+      address: ADDRESS,
+      token: {
+        category,
+        amount: 0,
+        nft: { capability: 'none', commitment: 'cd'.repeat(bytes) },
+      },
+    });
+    const shortNft = nft(PLEDGED, 40);
+    mocks.fetch.mockResolvedValue({
+      allUtxos: coins,
+      tokenUtxos: [shortNft, nft(FREE, 128)],
+    });
+    mocks.planner.mockImplementation(() => ({
+      makeTokenOutputForRecipientNFT: () => ({
+        recipientAddress: ADDRESS,
+        amount: 800,
+        token: shortNft.token,
+      }),
+      addBchInputsUntilBuild: async () => ({
+        ok: true,
+        inputs: [shortNft],
+        rawTx: 'unsigned-fixture',
+        feeSats: 100,
+        totalSats: 1000,
+        finalOutputs: [],
+      }),
+    }));
+
+    // The preview sees PLEDGED as held, so its hint is the 128-byte NFT's 1035.
+    const { result } = await setup([FREE]);
+    act(() => {
+      result.current.setAssetType('nft');
+      result.current.setSelectedCategory(category);
+      result.current.setRecipient(ADDRESS);
+      result.current.setTokenOutputBch('0.00000800');
+    });
+    await waitFor(() => expect(result.current.tokenOutputMinSats).toBe(1035));
+
+    // PLEDGED is free at review, so review selects the 40-byte NFT (771) and
+    // the typed 800 is enough.
+    mocks.invoke.mockResolvedValue([]);
+    await act(async () => {
+      await result.current.doReview();
+    });
+    expect(result.current.mode).toBe('review');
+    expect(mocks.planner).toHaveBeenCalledWith(
+      expect.objectContaining({ tokenOutputSats: 800 })
+    );
   });
 
   it('surfaces a useful fallback when broadcast rejects without a message', async () => {
