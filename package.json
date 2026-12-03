@@ -141,8 +141,8 @@
     "@walletconnect/modal": "^2.7.0",
     "@walletconnect/sign-client": "^2.23.9",
     "@walletconnect/utils": "^2.23.9",
-    "@wizardconnect/core": "^0.1.6",
-    "@wizardconnect/wallet": "^0.1.5",
+    "@wizardconnect/core": "^0.2.11",
+    "@wizardconnect/wallet": "^0.2.5",
     "axios": "^1.20.0",
     "bip39": "^3.1.0",
     "buffer": "^6.0.3",
@@ -182,7 +182,7 @@
     "anymatch": {
       "picomatch": "^2.3.2"
     },
-    "ws": "^8.21.0",
+    "ws": "^8.23.1",
     "axios": "^1.20.0",
     "protobufjs": "^8.7.0",
     "ip-address": "10.4.0",
@@ -262,7 +262,7 @@
     "**/crypto-browserify": "file:vendor/no-crypto-browserify",
     "**/@cashscript/utils": "0.14.0",
     "**/js-yaml": "4.3.2",
-    "**/ws": "^8.21.0",
+    "**/ws": "^8.23.1",
     "**/@puppeteer/browsers": "3.2.2",
     "**/mocha/diff": "8.0.4",
     "**/uuid": "11.1.1",
