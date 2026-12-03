@@ -171,7 +171,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       'uma autoridade NFT que pode criar vários NFTs seguintes.',
     'nftConfig.commitment': 'Commitment do NFT',
-    'nftConfig.placeholder': 'Até 40 bytes',
+    'nftConfig.placeholder': 'Até 128 bytes',
     'nftConfig.done': 'Concluído',
   },
   vi: {
@@ -330,7 +330,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       'một quyền hạn NFT có thể tạo nhiều NFT tiếp theo.',
     'nftConfig.commitment': 'Commitment NFT',
-    'nftConfig.placeholder': 'Tối đa 40 byte',
+    'nftConfig.placeholder': 'Tối đa 128 byte',
     'nftConfig.done': 'Hoàn tất',
   },
   'zh-TW': {
@@ -483,7 +483,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mutableDescription': '一個花費時可更新 commitment 的 NFT。',
     'nftConfig.mintingDescription': '一個可建立多個後續 NFT 的 NFT 權限。',
     'nftConfig.commitment': 'NFT Commitment',
-    'nftConfig.placeholder': '最多 40 位元組',
+    'nftConfig.placeholder': '最多 128 位元組',
     'nftConfig.done': '完成',
   },
   fr: {
@@ -649,7 +649,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       'une autorité NFT pouvant créer plusieurs NFT suivants.',
     'nftConfig.commitment': 'Commitment NFT',
-    'nftConfig.placeholder': 'Jusqu’à 40 octets',
+    'nftConfig.placeholder': 'Jusqu’à 128 octets',
     'nftConfig.done': 'Terminé',
   },
   ko: {
@@ -805,7 +805,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mutableDescription': '사용 시 commitment를 바꿀 수 있는 NFT 1개',
     'nftConfig.mintingDescription': '여러 후속 NFT를 만들 수 있는 NFT 권한 1개',
     'nftConfig.commitment': 'NFT Commitment',
-    'nftConfig.placeholder': '최대 40바이트',
+    'nftConfig.placeholder': '최대 128바이트',
     'nftConfig.done': '완료',
   },
   ja: {
@@ -968,7 +968,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       '複数の後続 NFT を作成できる NFT 権限 1 個。',
     'nftConfig.commitment': 'NFT Commitment',
-    'nftConfig.placeholder': '最大 40 バイト',
+    'nftConfig.placeholder': '最大 128 バイト',
     'nftConfig.done': '完了',
   },
   ru: {
@@ -1131,7 +1131,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       'одно право NFT, создающее несколько следующих NFT.',
     'nftConfig.commitment': 'Commitment NFT',
-    'nftConfig.placeholder': 'До 40 байт',
+    'nftConfig.placeholder': 'До 128 байт',
     'nftConfig.done': 'Готово',
   },
   'ha-NG': {
@@ -1291,7 +1291,7 @@ export const localeExtendedOverrides: Partial<
     'nftConfig.mintingDescription':
       'Iko na NFT guda da zai iya ƙirƙirar NFT na gaba da yawa.',
     'nftConfig.commitment': 'Commitment na NFT',
-    'nftConfig.placeholder': 'Har zuwa bytes 40',
+    'nftConfig.placeholder': 'Har zuwa bytes 128',
     'nftConfig.done': 'An gama',
   },
 };

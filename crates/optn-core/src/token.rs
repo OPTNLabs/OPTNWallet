@@ -30,7 +30,10 @@ const HAS_NFT: u8 = 0x20;
 const HAS_AMOUNT: u8 = 0x10;
 pub const MAX_FUNGIBLE_AMOUNT: u64 = i64::MAX as u64;
 /// The consensus limit on an NFT commitment.
-pub const MAX_COMMITMENT_BYTES: usize = 40;
+///
+/// P2S (CHIP-2024-12) raised it from 40 to 128 bytes at the May 2026 BCH
+/// upgrade. Every encoder and decoder in this crate must accept all 128.
+pub const MAX_COMMITMENT_BYTES: usize = 128;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Capability {
@@ -456,17 +459,37 @@ mod tests {
     }
 
     #[test]
+    fn a_commitment_at_the_consensus_limit_round_trips() {
+        // P2S raised the limit to 128 bytes; the previous 40-byte cap is a
+        // valid length too and must keep working.
+        for length in [40, 41, 128] {
+            let data = TokenData {
+                category: category(),
+                amount: 0,
+                nft: Some(Nft {
+                    capability: Capability::None,
+                    commitment: vec![0xab; length],
+                }),
+            };
+            let encoded = data.encode_prefix().unwrap();
+            let (decoded, used) = TokenData::decode_prefix(&encoded).unwrap();
+            assert_eq!(decoded, data, "{length} bytes must round-trip");
+            assert_eq!(used, encoded.len());
+        }
+    }
+
+    #[test]
     fn an_oversized_commitment_is_refused() {
         let data = TokenData {
             category: category(),
             amount: 0,
             nft: Some(Nft {
                 capability: Capability::None,
-                commitment: vec![0u8; 41],
+                commitment: vec![0u8; 129],
             }),
         };
         let err = data.encode_prefix().unwrap_err();
-        assert!(err.to_string().contains("40"), "unexpected: {err}");
+        assert!(err.to_string().contains("128"), "unexpected: {err}");
     }
 
     #[test]
@@ -564,7 +587,7 @@ mod tests {
             vec![0x10, 0xff, 0, 0, 1, 0, 0, 0, 0, 0],
             vec![0x60, 0xfd, 1, 0, 0xcc],
         ];
-        tails.push([vec![0x60, 41], vec![0xcc; 41]].concat());
+        tails.push([vec![0x60, 129], vec![0xcc; 129]].concat());
         tails.push([vec![0x10], varint(MAX_FUNGIBLE_AMOUNT + 1)].concat());
         for tail in tails {
             assert!(
