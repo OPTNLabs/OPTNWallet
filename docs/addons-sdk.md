@@ -80,7 +80,7 @@ artifact and adapter evidence.
 
 The proposal boundary applies the BCH CashTokens wire limits before the host
 builder runs: categories are 32-byte hashes, fungible amounts are positive and
-at most `9223372036854775807`, NFT commitments are even-length hex up to 40
+at most `9223372036854775807`, NFT commitments are even-length hex up to 128
 bytes, and an amount of zero is valid only when the output also carries an NFT.
 `transfer` can conserve multiple token categories and NFTs in one proposal.
 Each explicit mint, NFT mutation, or burn intent names one category; batching

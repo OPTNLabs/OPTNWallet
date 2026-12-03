@@ -567,7 +567,7 @@ execution before the host authority gate passes.
 
 For CashTokens, the concrete limits are a 32-byte category, a fungible amount
 from `1` through `9223372036854775807`, an NFT commitment of zero through
-40 bytes encoded as even-length hexadecimal, and at least 1,000 satoshis on
+128 bytes encoded as even-length hexadecimal, and at least 1,000 satoshis on
 each token-bearing output. A zero fungible amount is only valid alongside an
 NFT. A transfer may contain several categories and NFT states, while an
 explicit mint, mutation, or burn intent addresses one category per proposal.

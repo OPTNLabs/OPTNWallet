@@ -40,9 +40,15 @@ export const ADDON_SDK_CAPABILITIES = [
   'http:fetch_json',
 ] as const;
 
+/**
+ * Largest NFT commitment the protocol accepts, in hex characters (128 bytes).
+ * The proposal schema and the advertised CashToken limits both derive from it.
+ */
+export const MAX_NFT_COMMITMENT_HEX_LENGTH = 256;
+
 export const ADDON_SDK_CASHTOKEN_LIMITS = {
   maxFungibleAmount: '9223372036854775807',
-  maxNftCommitmentBytes: 40,
+  maxNftCommitmentBytes: MAX_NFT_COMMITMENT_HEX_LENGTH / 2,
   tokenOutputMinimumSats: 1000,
 } as const;
 
