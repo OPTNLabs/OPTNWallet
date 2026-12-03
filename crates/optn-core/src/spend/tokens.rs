@@ -36,12 +36,12 @@ use crate::network::Network;
 use crate::token::{Capability, TokenData, MAX_FUNGIBLE_AMOUNT};
 use crate::tx::{self, Committed, Funding, Output, Utxo};
 
-/// BCH each token output carries.
+/// BCH each token output carries at least.
 ///
-/// The figure this wallet and its CLI already used, and above the dust
-/// threshold of every token output to a P2PKH or P2SH address -- at most 798
-/// sats, for a P2PKH output holding a 40-byte commitment and a maximal amount.
-/// An output whose threshold were higher would carry that instead.
+/// The figure this wallet and its CLI already used. A token output carries
+/// the larger of this and its own dust threshold, which reaches 1,062 sats
+/// for a P2PKH output holding a 128-byte commitment and a maximal fungible
+/// amount.
 pub const TOKEN_OUTPUT_SATS: u64 = 1_000;
 
 /// What the recipient receives.
