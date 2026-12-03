@@ -20,7 +20,7 @@ import WalletScreen from '../../components/ui/WalletScreen';
 import RouteExitFooter from '../../components/ui/RouteExitFooter';
 import { CoinControlSection } from '../../components/CoinControlSection';
 import { getReturnPath } from '../../utils/navigation';
-import { SATSINBITCOIN, TOKEN_OUTPUT_SATS } from '../../utils/constants';
+import { SATSINBITCOIN } from '../../utils/constants';
 import { useI18n } from '../../i18n/useI18n';
 import { shouldShowSendReview } from './reviewVisibility';
 import BchUsdControl from '../../components/ui/BchUsdControl';
@@ -95,6 +95,7 @@ export default function SimpleSend() {
     selectedTokenDecimals,
     tokenOutputBch,
     setTokenOutputBch,
+    tokenOutputMinSats,
     selectedNftCommitment,
     setSelectedNftCommitment,
 
@@ -226,6 +227,7 @@ export default function SimpleSend() {
     amountToken,
     selectedTokenDecimals,
     tokenOutputBch,
+    tokenOutputMinSats,
   });
 
   const { scanBusy, handleScanRecipient } = useRecipientScanner({
@@ -418,12 +420,18 @@ export default function SimpleSend() {
         onChange={(e) => setTokenOutputBch(e.target.value)}
         ref={tokenOutputBchInputRef}
         inputMode="decimal"
-        placeholder={`${(TOKEN_OUTPUT_SATS / SATSINBITCOIN).toFixed(8)} BCH`}
+        placeholder={
+          tokenOutputMinSats > 0
+            ? `${(tokenOutputMinSats / SATSINBITCOIN).toFixed(8)} BCH`
+            : undefined
+        }
         className={inputClass}
       />
-      <div className="text-[11px] wallet-muted">
-        {t('send.tokenBchMinimum', { sats: TOKEN_OUTPUT_SATS })}
-      </div>
+      {tokenOutputMinSats > 0 && (
+        <div className="text-[11px] wallet-muted">
+          {t('send.tokenBchMinimum', { sats: tokenOutputMinSats })}
+        </div>
+      )}
     </div>
   );
 
