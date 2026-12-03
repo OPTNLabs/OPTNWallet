@@ -29,9 +29,7 @@ type WalletSeedMaterial = {
   accountPath?: string;
 };
 
-function pathNameToDerivationPath(
-  pathName: 'receive' | 'change' | 'defi'
-): DerivationPath {
+function pathNameToDerivationPath(pathName: string): DerivationPath {
   switch (pathName) {
     case 'receive':
       return DerivationPath.Receive;
