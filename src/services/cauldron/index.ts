@@ -1,6 +1,7 @@
 export * from './api';
 export * from './config';
 export * from './math';
+export * from './optnPluginConfig';
 export * from './planner';
 export * from './script';
 export * from './subscription';

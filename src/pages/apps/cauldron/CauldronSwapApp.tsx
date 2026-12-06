@@ -27,7 +27,7 @@ import { useI18n } from '../../../i18n/useI18n';
 import type { AddonAppDefinition, AddonManifest } from '../../../types/addons';
 import type { Network } from '../../../state/slices/networkSlice';
 import { selectCurrentNetwork } from '../../../state/selectors/networkSelectors';
-import type { RootState } from '../../../state/store';
+import { store, type RootState } from '../../../state/store';
 import KeyService from '../../../services/KeyService';
 import useSharedTokenMetadata from '../../../hooks/useSharedTokenMetadata';
 import { ensureUint8Array, parseSatoshis } from '../../../utils/binary';
@@ -167,6 +167,7 @@ type QuoteState = {
   marketUsageBps: bigint;
   routePoolCount: number;
   walletInputCount: number;
+  bchUsdPrice?: number | null;
   warnings: string[];
 };
 
@@ -1129,6 +1130,7 @@ async function buildTradeWithFunding(params: {
   allowBchExpansion?: boolean;
   minimumDemand?: bigint;
   requiredTokenAmount?: bigint;
+  bchUsdPrice?: number | null;
   merchantPaymentTerms?: ReturnType<typeof getMerchantPaymentTerms>;
 }) {
   const {
@@ -1146,6 +1148,7 @@ async function buildTradeWithFunding(params: {
     allowBchExpansion = true,
     minimumDemand,
     requiredTokenAmount,
+    bchUsdPrice,
     merchantPaymentTerms,
   } = params;
 
@@ -1286,7 +1289,10 @@ async function buildTradeWithFunding(params: {
               merchantAddress: recipientAddress,
               merchantPaymentTerms,
             })
-          : buildCauldronTradeRequest(requestParams);
+          : buildCauldronTradeRequest({
+              ...requestParams,
+              bchUsdPrice,
+            });
       } catch {
         // keep expanding
       }
@@ -1345,7 +1351,10 @@ async function buildTradeWithFunding(params: {
           merchantAddress: recipientAddress,
           merchantPaymentTerms,
         })
-      : buildCauldronTradeRequest(requestParams);
+      : buildCauldronTradeRequest({
+          ...requestParams,
+          bchUsdPrice,
+        });
   };
 
   if (!allowBchExpansion) {
@@ -3177,7 +3186,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     [previewPlan, quote]
   );
   const outputDisplayValue = useMemo(() => {
-    const demand = quote?.totalDemand ?? previewPlan?.summary.demand ?? 0n;
+    const rawDemand = quote?.totalDemand ?? previewPlan?.summary.demand ?? 0n;
+    const demand =
+      quote && direction === 'token_to_bch'
+        ? rawDemand - (quote.built.platformFeeSatoshis ?? 0n)
+        : rawDemand;
     if (demand <= 0n) return spotPreview?.demandDisplay ?? '0';
     return direction === 'bch_to_token'
       ? formatTokenAmount(demand, effectiveDecimals)
@@ -3310,7 +3323,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           effectiveDecimals,
           effectiveSymbol
         )
-      : formatCompactBchAmount(quote.totalDemand)
+      : formatCompactBchAmount(
+          quote.totalDemand - (quote.built.platformFeeSatoshis ?? 0n)
+        )
     : previewPlan
       ? direction === 'bch_to_token'
         ? formatTokenDisplayAmount(
@@ -3801,6 +3816,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
 
       const walletUtxos = await sdk.utxos.listForWallet();
       const mergedWalletUtxos = mergeWalletUtxoLists(walletUtxos);
+      const bchUsdPrice =
+        store.getState().priceFeed?.['BCH-USD']?.price ?? null;
       const built = await buildTradeWithFunding({
         walletId: walletContext.walletId,
         allUtxos: mergedWalletUtxos,
@@ -3813,6 +3830,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         tokenChangeAddress: addresses[0].tokenAddress || addresses[0].address,
         feeRate,
         allowBchExpansion: true,
+        bchUsdPrice,
         requiredTokenAmount:
           merchantTerms?.incomingAsset === 'token'
             ? merchantTerms.incomingAmountAtomic
@@ -4024,6 +4042,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         marketUsageBps: currentLiquidityUsageBps,
         routePoolCount: aggregatedTrades.length,
         walletInputCount: built.walletInputs.length,
+        bchUsdPrice,
         warnings,
       });
       setReviewWarningsAccepted(false);
@@ -4267,6 +4286,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         feeRate,
         allowBchExpansion: true,
         minimumDemand: quote.minReceive,
+        bchUsdPrice: quote.bchUsdPrice,
         requiredTokenAmount:
           merchantTerms?.incomingAsset === 'token'
             ? merchantTerms.incomingAmountAtomic
@@ -4311,6 +4331,14 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       if (getTradeNetworkFee(built) > quote.estimatedFeeSatoshis) {
         throw new Error(
           'The network fee increased. Refresh the quote before continuing.'
+        );
+      }
+      if (
+        (built.platformFeeSatoshis ?? 0n) >
+        (quote.built.platformFeeSatoshis ?? 0n)
+      ) {
+        throw new Error(
+          'The quote changed. Refresh the quote before continuing.'
         );
       }
       if (merchantPaymentProposal) {
@@ -6805,25 +6833,25 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-3">
-                    <span className="wallet-muted">Network fee</span>
-                    <span className="font-medium wallet-text-strong">
-                      {formatCompactBchAmount(quote.estimatedFeeSatoshis)}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between gap-3">
                     <span className="wallet-muted">
                       LP fee · included in quote
                     </span>
                     <span className="font-medium wallet-text-strong">
-                      {direction === 'bch_to_token'
-                        ? formatCompactBchAmount(totalLpFee)
-                        : formatTokenDisplayAmount(
-                            totalLpFee,
-                            effectiveDecimals,
-                            effectiveSymbol
-                          )}
+                      {formatCompactBchAmount(totalLpFee)}
                     </span>
                   </div>
+                  {(quote.built.platformFeeSatoshis ?? 0n) > 0n ? (
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                      <span className="wallet-muted">
+                        {addonT('module.platformFee', 'Platform fee')}
+                      </span>
+                      <span className="font-medium wallet-text-strong">
+                        {formatCompactBchAmount(
+                          quote.built.platformFeeSatoshis ?? 0n
+                        )}
+                      </span>
+                    </div>
+                  ) : null}
                 </>
               ) : null}
               {merchantPaymentProposal ? (

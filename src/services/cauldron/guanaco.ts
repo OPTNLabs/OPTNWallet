@@ -110,95 +110,100 @@ export async function readGuanacoPools(
   let restarted = false;
   let snapshot: string | undefined;
   let total: number | undefined;
-  const signal = AbortSignal.timeout(10000);
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 10000);
   let pages = 0;
-  do {
-    // Allow partial pages, but never follow thousands of short pages.
-    if (++pages > 40) throw new Error('Guanaco pagination limit exceeded');
-    const query = new URLSearchParams({
-      protocol: 'guanaco',
-      limit: '500',
-      offset: String(pools.length),
-    });
-    if (category) query.set('category', category);
-    if (snapshot) query.set('snapshot', snapshot);
-    const response = await fetch('https://api.guanaco.fi/v1/pools?' + query, {
-      signal,
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-    });
-    if (response.status === 409 && snapshot && !restarted) {
-      // A new block can invalidate the cursor between pages. Never mix snapshots.
-      restarted = true;
-      pools.length = 0;
-      seen.clear();
-      snapshot = undefined;
-      total = undefined;
-      continue;
-    }
-    if (!response.ok) throw new Error('Guanaco pools unavailable');
-    const data = await readPoolPage(response);
-    if (
-      data?.network !== 'mainnet' ||
-      data.state !== 'live' ||
-      !Array.isArray(data.pools) ||
-      !Number.isInteger(data.total) ||
-      data.total < 0 ||
-      data.total > 10000 ||
-      data.offset !== pools.length ||
-      data.pools.length > 500 ||
-      pools.length + data.pools.length > data.total ||
-      (!data.pools.length && pools.length !== data.total) ||
-      typeof data.snapshot !== 'string' ||
-      !data.snapshot ||
-      data.snapshot.length > 256 ||
-      (snapshot && (snapshot !== data.snapshot || total !== data.total))
-    )
-      throw new Error('Invalid Guanaco snapshot');
-    total = data.total;
-    snapshot = data.snapshot;
-    for (const row of data.pools) {
-      if (
-        row?.protocol !== 'guanaco' ||
-        row.version !== 'v1' ||
-        typeof row.owner !== 'string' ||
-        !/^[0-9a-f]{40}$/.test(row.owner) ||
-        typeof row.txid !== 'string' ||
-        !hex64.test(row.txid) ||
-        !Number.isInteger(row.vout) ||
-        row.vout < 0 ||
-        row.vout > 0xffffffff ||
-        typeof row.category !== 'string' ||
-        !hex64.test(row.category) ||
-        (category && category !== row.category) ||
-        typeof row.satoshis !== 'string' ||
-        !/^[1-9]\d{0,15}$/.test(row.satoshis) ||
-        BigInt(row.satoshis) > 2100000000000000n ||
-        typeof row.tokenAmount !== 'string' ||
-        !/^[1-9]\d{0,18}$/.test(row.tokenAmount) ||
-        BigInt(row.tokenAmount) > 0x7fffffffffffffffn
-      )
-        throw new Error('Invalid Guanaco pool');
-      const owner = hexToBin(row.owner);
-      const lock = guanacoLock(owner, row.feeLevel);
-      const key = row.txid + ':' + row.vout;
-      if (row.lockingBytecode !== binToHex(lock) || seen.has(key))
-        throw new Error('Invalid Guanaco pool output');
-      seen.add(key);
-      pools.push({
-        version: 'guanaco-v1',
-        parameters: { withdrawPublicKeyHash: owner, feeLevel: row.feeLevel },
-        txHash: row.txid,
-        outputIndex: row.vout,
-        ownerPublicKeyHash: row.owner,
-        output: {
-          amountSatoshis: BigInt(row.satoshis),
-          tokenAmount: BigInt(row.tokenAmount),
-          tokenCategory: row.category,
-          lockingBytecode: lock,
-        },
+  try {
+    do {
+      // Allow partial pages, but never follow thousands of short pages.
+      if (++pages > 40) throw new Error('Guanaco pagination limit exceeded');
+      const query = new URLSearchParams({
+        protocol: 'guanaco',
+        limit: '500',
+        offset: String(pools.length),
       });
-    }
-  } while (pools.length !== total);
-  return pools;
+      if (category) query.set('category', category);
+      if (snapshot) query.set('snapshot', snapshot);
+      const response = await fetch('https://api.guanaco.fi/v1/pools?' + query, {
+        signal: controller.signal,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (response.status === 409 && snapshot && !restarted) {
+        // A new block can invalidate the cursor between pages. Never mix snapshots.
+        restarted = true;
+        pools.length = 0;
+        seen.clear();
+        snapshot = undefined;
+        total = undefined;
+        continue;
+      }
+      if (!response.ok) throw new Error('Guanaco pools unavailable');
+      const data = await readPoolPage(response);
+      if (
+        data?.network !== 'mainnet' ||
+        data.state !== 'live' ||
+        !Array.isArray(data.pools) ||
+        !Number.isInteger(data.total) ||
+        data.total < 0 ||
+        data.total > 10000 ||
+        data.offset !== pools.length ||
+        data.pools.length > 500 ||
+        pools.length + data.pools.length > data.total ||
+        (!data.pools.length && pools.length !== data.total) ||
+        typeof data.snapshot !== 'string' ||
+        !data.snapshot ||
+        data.snapshot.length > 256 ||
+        (snapshot && (snapshot !== data.snapshot || total !== data.total))
+      )
+        throw new Error('Invalid Guanaco snapshot');
+      total = data.total;
+      snapshot = data.snapshot;
+      for (const row of data.pools) {
+        if (
+          row?.protocol !== 'guanaco' ||
+          row.version !== 'v1' ||
+          typeof row.owner !== 'string' ||
+          !/^[0-9a-f]{40}$/.test(row.owner) ||
+          typeof row.txid !== 'string' ||
+          !hex64.test(row.txid) ||
+          !Number.isInteger(row.vout) ||
+          row.vout < 0 ||
+          row.vout > 0xffffffff ||
+          typeof row.category !== 'string' ||
+          !hex64.test(row.category) ||
+          (category && category !== row.category) ||
+          typeof row.satoshis !== 'string' ||
+          !/^[1-9]\d{0,15}$/.test(row.satoshis) ||
+          BigInt(row.satoshis) > 2100000000000000n ||
+          typeof row.tokenAmount !== 'string' ||
+          !/^[1-9]\d{0,18}$/.test(row.tokenAmount) ||
+          BigInt(row.tokenAmount) > 0x7fffffffffffffffn
+        )
+          throw new Error('Invalid Guanaco pool');
+        const owner = hexToBin(row.owner);
+        const lock = guanacoLock(owner, row.feeLevel);
+        const key = row.txid + ':' + row.vout;
+        if (row.lockingBytecode !== binToHex(lock) || seen.has(key))
+          throw new Error('Invalid Guanaco pool output');
+        seen.add(key);
+        pools.push({
+          version: 'guanaco-v1',
+          parameters: { withdrawPublicKeyHash: owner, feeLevel: row.feeLevel },
+          txHash: row.txid,
+          outputIndex: row.vout,
+          ownerPublicKeyHash: row.owner,
+          output: {
+            amountSatoshis: BigInt(row.satoshis),
+            tokenAmount: BigInt(row.tokenAmount),
+            tokenCategory: row.category,
+            lockingBytecode: lock,
+          },
+        });
+      }
+    } while (pools.length !== total);
+    return pools;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
 }

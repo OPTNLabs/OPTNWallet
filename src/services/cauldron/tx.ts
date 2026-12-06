@@ -40,6 +40,10 @@ import {
   buildCauldronPoolV0WithdrawUnlockingBytecodePlaceholder,
 } from './script';
 import {
+  buildOptnDexPluginOutputs,
+  type OptnDexPluginConfig,
+} from './optnPluginConfig';
+import {
   CAULDRON_NATIVE_BCH,
   type CauldronPool,
   type CauldronPoolTrade,
@@ -80,6 +84,7 @@ export type BuiltCauldronTradeRequest = {
   walletInputs: ResolvedCauldronFundingInput[];
   changeAddress: string;
   tokenChangeAddress?: string;
+  platformFeeSatoshis?: bigint;
 };
 
 export type BuiltCauldronMerchantPaymentRequest = BuiltCauldronTradeRequest & {
@@ -852,6 +857,9 @@ export function buildCauldronTradeRequest(params: {
   tokenOutputSatoshis?: bigint;
   minimumDemand?: bigint;
   merchantPaymentTerms?: CauldronMerchantPaymentTerms;
+  optnPluginConfig?: OptnDexPluginConfig;
+  bchUsdPrice?: number | null;
+  skipOptnPluginOutputs?: boolean;
 }): BuiltCauldronTradeRequest {
   const {
     poolTrades,
@@ -922,13 +930,59 @@ export function buildCauldronTradeRequest(params: {
     }
   }
 
+  const bchSideSatoshis =
+    supplyTokenId === CAULDRON_NATIVE_BCH ? totalSupply : totalDemand;
+  const totalTradeFeeSatoshis = normalizedPoolTrades.reduce(
+    (sum, trade) => sum + trade.tradeFee,
+    0n
+  );
+  const netBchTradeSatoshis =
+    bchSideSatoshis > totalTradeFeeSatoshis
+      ? bchSideSatoshis - totalTradeFeeSatoshis
+      : 0n;
+  const effectiveBchUsdPrice =
+    params.bchUsdPrice !== undefined
+      ? params.bchUsdPrice
+      : (store.getState().priceFeed?.['BCH-USD']?.price ?? null);
+  const rawPluginOutputs =
+    params.merchantPaymentTerms || params.skipOptnPluginOutputs
+      ? []
+      : buildOptnDexPluginOutputs({
+          recipientAddress,
+          netBchTradeSatoshis,
+          bchUsdPrice: effectiveBchUsdPrice,
+          rotationSeed:
+            normalizedPoolTrades.length > 0
+              ? `${normalizedPoolTrades[0].pool.txHash}:${normalizedPoolTrades[0].pool.outputIndex}`
+              : '',
+          config: params.optnPluginConfig,
+          useEnvOverrides: params.optnPluginConfig === undefined,
+        });
+  const rawPluginSatoshis = rawPluginOutputs.reduce(
+    (sum, output) => sum + output.valueSatoshis,
+    0n
+  );
+  const canDeductPluginFromDemand =
+    demandTokenId !== CAULDRON_NATIVE_BCH ||
+    totalDemand - rawPluginSatoshis >= BigInt(DUST);
+  const pluginOutputs: CauldronSettlementOutput[] = canDeductPluginFromDemand
+    ? rawPluginOutputs.map((output) => ({
+        lockingBytecode: output.lockingBytecode,
+        valueSatoshis: output.valueSatoshis,
+      }))
+    : [];
+  const pluginSatoshis = canDeductPluginFromDemand ? rawPluginSatoshis : 0n;
+
   const buildOutputsForFee = (
     feeSatoshis: bigint
   ): CauldronSettlementOutput[] => [
     ...buildSettlementOutputs({
       supplyTokenId,
       demandTokenId,
-      totalDemand,
+      totalDemand:
+        demandTokenId === CAULDRON_NATIVE_BCH
+          ? totalDemand - pluginSatoshis
+          : totalDemand,
       totalSupply,
       totalWalletBch,
       totalWalletTokenSupply,
@@ -937,10 +991,14 @@ export function buildCauldronTradeRequest(params: {
       tokenChangeAddress,
       tokenChangeCategoryHex:
         supplyTokenId === CAULDRON_NATIVE_BCH ? undefined : supplyTokenId,
-      feeSatoshis: feeSatoshis + protocolFee,
+      feeSatoshis:
+        demandTokenId === CAULDRON_NATIVE_BCH
+          ? feeSatoshis + protocolFee
+          : feeSatoshis + protocolFee + pluginSatoshis,
       tokenOutputSatoshis,
       merchantPaymentTerms: params.merchantPaymentTerms,
     }),
+    ...pluginOutputs,
     ...royalties,
   ];
 
@@ -1024,6 +1082,7 @@ export function buildCauldronTradeRequest(params: {
     walletInputs,
     changeAddress,
     tokenChangeAddress,
+    platformFeeSatoshis: pluginSatoshis,
   };
 }
 
@@ -1054,6 +1113,7 @@ export function buildCauldronMerchantPaymentRequest(params: {
     tokenOutputSatoshis: params.tokenOutputSatoshis,
     minimumDemand: params.minimumDemand,
     merchantPaymentTerms: params.merchantPaymentTerms,
+    skipOptnPluginOutputs: true,
   });
 
   const merchantPaymentTerms: CauldronMerchantPaymentTerms =
@@ -1262,6 +1322,7 @@ export function buildCauldronMerchantDirectPaymentRequest(params: {
     merchantPaymentMode: 'direct',
     merchantOutputIndexes: [0],
     merchantPaymentTerms,
+    platformFeeSatoshis: 0n,
   };
 }
 
