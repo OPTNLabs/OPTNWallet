@@ -132,7 +132,7 @@ jobs:
       # vendor/openmls_rust_crypto-0.5.1 (MDK 0.8's OpenMLS crypto) takes p256 0.14 and hpke-rs 0.8; see its OPTN.md.
       - name: Preserve vendored openmls_rust_crypto advisory coverage
         env:
-          REPAIRED_IN_VENDOR: RUSTSEC-2026-0207 RUSTSEC-2026-0208 RUSTSEC-2026-0212 RUSTSEC-2026-0387
+          REPAIRED_IN_VENDOR: RUSTSEC-2026-0207 RUSTSEC-2026-0208 RUSTSEC-2026-0212 RUSTSEC-2026-0387 RUSTSEC-2026-0620
         run: |
           audit_dir="$RUNNER_TEMP/optn-openmls-rust-crypto-advisory"
           mkdir -p "$audit_dir/src"
@@ -152,7 +152,7 @@ jobs:
       # vendor/openmls_basic_credential-0.5.0 (MDK 0.8's MLS credentials) takes p256 0.14; see its OPTN.md.
       - name: Preserve vendored openmls_basic_credential advisory coverage
         env:
-          REPAIRED_IN_VENDOR: RUSTSEC-2026-0387
+          REPAIRED_IN_VENDOR: RUSTSEC-2026-0387 RUSTSEC-2026-0620
         run: |
           audit_dir="$RUNNER_TEMP/optn-openmls-basic-credential-advisory"
           mkdir -p "$audit_dir/src"
