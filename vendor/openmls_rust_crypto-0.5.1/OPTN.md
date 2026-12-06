@@ -19,8 +19,10 @@ after it holds every change below.
 It requires `p256 0.13`, whose `elliptic-curve 0.13` brings `crypto-bigint
 0.5.5`: RUSTSEC-2026-0387, timing variability in operations meant to be
 constant-time, fixed only in `crypto-bigint >= 0.7.6`, which needs
-`elliptic-curve 0.14`. Through `hpke-rs 0.6` it also brings `p256`, `p384` and
-`k256` 0.13 again (in `hpke-rs-rust-crypto 0.6.1`), `libcrux-sha3 0.0.8`
+`elliptic-curve 0.14`. It also requires `ed25519-dalek 2`, and through
+`hpke-rs 0.6` it brings `p256`, `p384` and `k256` 0.13 again (in
+`hpke-rs-rust-crypto 0.6.1`), `curve25519-dalek 4.x` (RUSTSEC-2026-0620,
+fixed only in `curve25519-dalek >= 5.1.0`), `libcrux-sha3 0.0.8`
 (RUSTSEC-2026-0207, -0208) and `libcrux-secrets 0.0.5` (RUSTSEC-2026-0212).
 
 No release fixes it. `openmls_rust_crypto 0.6.0`, the latest on crates.io,
@@ -80,7 +82,7 @@ Scanners skip a path package, so CI's Rust dependency policy job audits the
 registry crate this replaces, with the repository's `deny.toml`, which ignores
 nothing. `scripts/check-vendored-advisories.py` passes it only if every
 advisory found is in that step's `REPAIRED_IN_VENDOR` list (RUSTSEC-2026-0207,
--0208, -0212 and -0387), the ones this copy repairs; a new advisory against
+-0208, -0212, -0387 and -0620), the ones this copy repairs; a new advisory against
 the crate fails the job.
 
 ## Remove when
