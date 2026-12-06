@@ -106,6 +106,9 @@ export default function WizardSignTransactionModal() {
     tx.inputs.length > 0 &&
     sourceOutputs.length === tx.inputs.length &&
     totalInput >= totalOutput;
+  // Keep the request through a relay reconnect, but do not offer a signature
+  // that cannot be delivered until the relay is connected again.
+  const canSign = canApprove && connection?.status.status === 'connected';
 
   function describeLockingDestination(bytecode: Uint8Array) {
     try {
@@ -122,7 +125,7 @@ export default function WizardSignTransactionModal() {
   }
 
   const handleApprove = async () => {
-    if (isUiFixtureEnabled() || !canApprove || inFlight.current) return;
+    if (isUiFixtureEnabled() || !canSign || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     try {
@@ -387,7 +390,7 @@ export default function WizardSignTransactionModal() {
 
         <div className="flex justify-around pt-2">
           <button
-            disabled={!canApprove || busy}
+            disabled={!canSign || busy}
             onClick={() => void handleApprove()}
             className="wallet-btn-primary"
           >
