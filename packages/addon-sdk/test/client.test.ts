@@ -390,7 +390,7 @@ describe('addon SDK client', () => {
         ],
         cashTokenLimits: {
           maxFungibleAmount: '9223372036854775807',
-          maxNftCommitmentBytes: 40,
+          maxNftCommitmentBytes: 128,
           tokenOutputMinimumSats: 1000,
         },
         limits: {
@@ -406,7 +406,7 @@ describe('addon SDK client', () => {
       cashTokenIntents: expect.arrayContaining(['mutate-nft', 'burn']),
       cashTokenLimits: {
         maxFungibleAmount: '9223372036854775807',
-        maxNftCommitmentBytes: 40,
+        maxNftCommitmentBytes: 128,
         tokenOutputMinimumSats: 1000,
       },
       limits: {
@@ -426,7 +426,7 @@ describe('addon SDK client', () => {
         cashTokenIntents: ['transfer'],
         cashTokenLimits: {
           maxFungibleAmount: '9223372036854775807',
-          maxNftCommitmentBytes: 40,
+          maxNftCommitmentBytes: 128,
           tokenOutputMinimumSats: 1000,
         },
         limits: { maxProposalInputs: 200, maxProposalOutputs: 100 },
@@ -449,7 +449,7 @@ describe('addon SDK client', () => {
         cashTokenIntents: ['transfer'],
         cashTokenLimits: {
           maxFungibleAmount: '9223372036854775807',
-          maxNftCommitmentBytes: 40,
+          maxNftCommitmentBytes: 128,
           tokenOutputMinimumSats: 1000,
         },
         limits: {
@@ -475,7 +475,7 @@ describe('addon SDK client', () => {
         cashTokenIntents: ['transfer'],
         cashTokenLimits: {
           maxFungibleAmount: '9223372036854775807',
-          maxNftCommitmentBytes: 40,
+          maxNftCommitmentBytes: 128,
           tokenOutputMinimumSats: 1000,
         },
         limits: {
@@ -501,7 +501,7 @@ describe('addon SDK client', () => {
         cashTokenIntents: ['transfer'],
         cashTokenLimits: {
           maxFungibleAmount: '9223372036854775807',
-          maxNftCommitmentBytes: 40,
+          maxNftCommitmentBytes: 128,
           tokenOutputMinimumSats: 1000,
         },
         limits: {
@@ -823,6 +823,57 @@ describe('addon SDK client', () => {
       createAddonWalletClient(transport).tx.propose({
         inputs: proposal.inputs,
         outputs: proposal.outputs,
+      })
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('accepts 128-byte NFT commitments and rejects 129 bytes', async () => {
+    const category = 'a'.repeat(64);
+    const withCommitment = (bytes: number) => ({
+      ...proposal,
+      inputs: [
+        {
+          address: 'bitcoincash:qqinput',
+          tx_hash: 'b'.repeat(64),
+          tx_pos: 0,
+          value: 1000,
+          height: 0,
+          token: {
+            category,
+            amount: '0',
+            nft: { capability: 'none', commitment: 'ab'.repeat(bytes) },
+          },
+        },
+      ],
+      outputs: [
+        {
+          recipientAddress: 'bitcoincash:qqoutput',
+          amount: 1000,
+          token: {
+            category,
+            amount: '0',
+            nft: { capability: 'none', commitment: 'ab'.repeat(bytes) },
+          },
+        },
+      ],
+    });
+
+    const transport: AddonTransport = {
+      request: vi.fn(async () => withCommitment(128)),
+    };
+    const result = await createAddonWalletClient(transport).tx.propose({
+      inputs: [],
+      outputs: [],
+    });
+    expect(result.inputs[0].token?.nft?.commitment).toBe('ab'.repeat(128));
+
+    const oversizedTransport: AddonTransport = {
+      request: vi.fn(async () => withCommitment(129)),
+    };
+    await expect(
+      createAddonWalletClient(oversizedTransport).tx.propose({
+        inputs: [],
+        outputs: [],
       })
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });

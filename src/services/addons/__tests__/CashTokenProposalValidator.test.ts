@@ -254,7 +254,7 @@ describe('CashToken proposal validation', () => {
     );
     expect(invalidAmount).toMatchObject({ ok: false });
 
-    const oversizedCommitment = '00'.repeat(41);
+    const oversizedCommitment = '00'.repeat(129);
     const invalidCommitment = validateCashTokenProposal(
       makeProposal({
         inputs: [
@@ -282,6 +282,34 @@ describe('CashToken proposal validation', () => {
       })
     );
     expect(invalidCommitment).toMatchObject({ ok: false });
+  });
+
+  it('accepts a 128-byte NFT commitment', () => {
+    const commitment = 'ab'.repeat(128);
+    const nft = { capability: 'none' as const, commitment };
+    const accepted = validateCashTokenProposal(
+      makeProposal({
+        inputs: [
+          {
+            txid: 'c'.repeat(64),
+            vout: 0,
+            address,
+            valueSats: '1000',
+            tokenCategory: category,
+            tokenAmount: '10',
+            tokenNft: nft,
+          },
+        ],
+        outputs: [
+          {
+            recipientAddress: address,
+            amount: 1000n,
+            token: { category, amount: 10n, nft },
+          },
+        ],
+      })
+    );
+    expect(accepted).toEqual({ ok: true });
   });
 
   it('returns validation errors for malformed runtime amounts instead of throwing', () => {
