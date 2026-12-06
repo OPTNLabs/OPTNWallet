@@ -11,10 +11,13 @@ import type {
   AddonContractView,
 } from './types.js';
 import { AddonSDKError } from './transport.js';
-import { ADDON_SDK_CAPABILITIES, ADDON_SDK_METHODS } from './contract.js';
+import {
+  ADDON_SDK_CAPABILITIES,
+  ADDON_SDK_METHODS,
+  MAX_NFT_COMMITMENT_HEX_LENGTH,
+} from './contract.js';
 
 const MAX_CASHTOKEN_AMOUNT = 9_223_372_036_854_775_807n;
-const MAX_NFT_COMMITMENT_HEX_LENGTH = 80;
 
 function record(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

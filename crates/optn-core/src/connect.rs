@@ -14,6 +14,7 @@ use std::collections::HashSet;
 use zeroize::Zeroizing;
 
 use crate::fusion::schnorr;
+use crate::token::MAX_COMMITMENT_BYTES;
 
 pub const ALL_OUTPUTS: u8 = 0x41;
 pub const ALL_OUTPUTS_ALL_UTXOS: u8 = 0x61;
@@ -149,8 +150,10 @@ fn token_prefix(token: &Option<Token>) -> Result<Vec<u8>> {
     }
     let mut flags = if quantity > 0 { 0x10 } else { 0 };
     if let Some(nft) = &token.nft {
-        if nft.commitment.len() > 40 {
-            return Err("NFT commitment exceeds 40 bytes".into());
+        if nft.commitment.len() > MAX_COMMITMENT_BYTES {
+            return Err(format!(
+                "NFT commitment exceeds {MAX_COMMITMENT_BYTES} bytes"
+            ));
         }
         flags |= 0x20
             | match nft.capability {
@@ -386,6 +389,40 @@ mod tests {
                 vector.signature
             );
         }
+    }
+
+    #[test]
+    fn nft_commitments_up_to_the_consensus_limit_encode() {
+        // P2S raised the cap to 128 bytes; 40 and 41 were previously at and
+        // beyond the old limit, so both must encode now.
+        for length in [40, 41, 128] {
+            let token = Some(Token {
+                category: vec![0x11; 32],
+                amount: 0,
+                nft: Some(Nft {
+                    capability: Capability::None,
+                    commitment: vec![0xab; length],
+                }),
+            });
+            let prefix = token_prefix(&token).unwrap();
+            assert_eq!(prefix[0], 0xef);
+            // 0xef, category(32), bitfield (HAS_NFT | HAS_COMMITMENT_LENGTH),
+            // then the CompactSize commitment length; 128 fits in one byte as
+            // 0x80.
+            assert_eq!(prefix[33], 0x60);
+            assert_eq!(prefix[34], length as u8);
+            assert_eq!(*prefix.last().unwrap(), 0xab, "{length} bytes truncated");
+        }
+        let oversized = Some(Token {
+            category: vec![0x11; 32],
+            amount: 0,
+            nft: Some(Nft {
+                capability: Capability::None,
+                commitment: vec![0xab; 129],
+            }),
+        });
+        let err = token_prefix(&oversized).unwrap_err();
+        assert!(err.contains("128"), "unexpected: {err}");
     }
 
     #[test]

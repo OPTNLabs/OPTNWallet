@@ -12,7 +12,7 @@ import { store } from '../../state/store';
 import KeyService from '../../services/KeyService';
 import { PaperWalletSecretStore } from '../../services/PaperWalletSecretStore';
 import { deriveRpaUtxoSigningKey } from '../../services/RpaSpendKeyService';
-import { TOKEN_OUTPUT_SATS } from '../../utils/constants';
+import { minTokenOutputSats } from '../../utils/tokenOutputSats';
 
 type TransactionBuilderHelperOptions = {
   allowImplicitFungibleTokenBurn?: boolean;
@@ -175,7 +175,8 @@ export default function TransactionBuilderHelper(
   /**
    * Prepares transaction outputs by formatting them according to CashScript requirements.
    *
-   * Token-bearing outputs are forced to have at least TOKEN_OUTPUT_SATS sats.
+   * Token-bearing outputs are raised to their dust threshold when the
+   * caller's value is lower; the NFT commitment and fungible amount grow it.
    * Token.amount is always included (NFTs should use amount=0).
    */
   function prepareStandardOutput(output: Exclude<TransactionOutput, { opReturn: string[] }>): unknown {
@@ -183,7 +184,7 @@ export default function TransactionBuilderHelper(
 
     // Enforce token-bearing outputs have minimum sats
     if (output.token) {
-      const minTokenSats = BigInt(TOKEN_OUTPUT_SATS);
+      const minTokenSats = minTokenOutputSats(output);
       if (amountSats < minTokenSats) amountSats = minTokenSats;
     }
 

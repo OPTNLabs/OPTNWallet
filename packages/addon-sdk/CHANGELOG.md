@@ -44,6 +44,8 @@ All notable changes to the OPTN Wallet add-on SDK will be documented here.
   plus bounded wallet-builder output checks before broadcast.
 - Added explicit operation projection so authority, persistence, and bridge
   responses expose only public operation state and never host-only metadata.
+- Raised the advertised CashToken NFT commitment limit to 128 bytes (256 hex
+  characters) in `getInfo` and the proposal schema.
 
 This package is intentionally unpublished. The `private` guard and `0.0.0`
 version remain until the protocol, supported adapters, security review, and

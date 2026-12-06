@@ -9,7 +9,6 @@ import {
   hydrateRelayKeys,
 } from './relayKeyStore';
 import { signWizardConnectTransaction } from './signing';
-import { deriveRpaGateXpub } from '../RpaService';
 import { store } from '../../state/store';
 import { signWithTrezor, signWithLedger, signWithOneKey } from '../hardware/hardwareWalletSigning';
 import getElectrumAdapter from '../ElectrumAdapter';
@@ -25,7 +24,6 @@ type WalletSnapshot = {
   network: Network;
   accountPath: string;
   xpubs: Record<DerivationPath, string>;
-  rpaExtension: Record<string, unknown>;
 };
 
 export class OptnWizardWalletAdapter implements WalletAdapter {
@@ -59,32 +57,6 @@ export class OptnWizardWalletAdapter implements WalletAdapter {
       [DerivationPath.Cauldron]: walletXpubs.defi,
     };
 
-    // Pre-derive the RPA gate xpub so getExtensions() can be synchronous.
-    // One branch-3 xpub (see RpaService.deriveRpaGateXpub): index 0 = scan
-    // pubkey, index 1 = spend pubkey, both derivable via unhardened CKD_pub.
-    let rpaExtension: Record<string, unknown> = {};
-    const state = store.getState() as unknown as { experimental?: { rpaEnabled?: boolean } };
-    if (state.experimental?.rpaEnabled) {
-      try {
-        const { rpaXpub, rpaPath } = await deriveRpaGateXpub(
-          mnemonic,
-          passphrase,
-          network,
-          walletInfo.derivation_path
-        );
-        rpaExtension = {
-          rpa: {
-            path: rpaPath,
-            xpub: rpaXpub,
-            scan_index: 0,
-            spend_index: 1,
-          },
-        };
-      } catch (err) {
-        console.warn('[OptnWizardWalletAdapter] RPA xpub derivation failed:', err);
-      }
-    }
-
     await hydrateRelayKeys(walletId);
     return new OptnWizardWalletAdapter({
       walletId,
@@ -94,7 +66,6 @@ export class OptnWizardWalletAdapter implements WalletAdapter {
       network,
       accountPath: walletInfo.derivation_path,
       xpubs,
-      rpaExtension,
     });
   }
 
@@ -113,11 +84,6 @@ export class OptnWizardWalletAdapter implements WalletAdapter {
       throw new Error(`Missing xpub for path ${String(path)}`);
     }
     return xpub;
-  }
-
-  // Synchronous — xpubs were pre-derived in create() so no async work needed here.
-  getExtensions(): Record<string, unknown> {
-    return this.snapshot.rpaExtension;
   }
 
   async signTransaction(request: SignTransactionRequest): Promise<SignTransactionResult> {

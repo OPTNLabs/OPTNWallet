@@ -1,10 +1,52 @@
 # WizardConnect Integration Notes
 
+## SDK 0.2 migration — 2026-12-03
+
+OPTN uses `@wizardconnect/core` 0.2.11 and `@wizardconnect/wallet` 0.2.5. The
+integration changes with this bump:
+
+- `PathName` is an open string and `childIndexOfPathName` returns
+  `number | undefined`. The signer maps only `receive`, `change` and `defi`;
+  any other path name still fails before a key is derived.
+- The wallet handshake carries `hdwalletv1.session.extensions`. The adapter's
+  old `rpa` advertisement was nonstandard: the documented extension is
+  `rpa_bip47` with separate `rpa_scan` and `rpa_spend` paths. It is removed
+  rather than delivered; re-advertise only in the documented shape.
+- `WalletAdapter.getAdditionalPaths()` and the manager's `message` event for
+  extension actions exist; OPTN uses neither.
+- The manager deduplicates replayed sign requests manager-wide and keeps
+  completed or cancelled sequences for the rest of the JS session, including
+  across disconnect and reconnect. The manager-wide scope is an upstream bug
+  being fixed separately; OPTN does not work around it.
+- A pending approval survives a temporary relay disconnect because the
+  slice clears it only when the connection leaves `connectionsChanged`. The
+  Sign button is disabled until the relay reconnects.
+- Disconnect publishes the courtesy message before closing the relay (bounded
+  at five seconds), while removing the connection from `getConnections()`
+  synchronously.
+- The transport moved from NDK to `nostr-tools`, adds chunking above the NIP-44
+  plaintext ceiling and a ping/pong keepalive.
+- The default relay list now has two endpoints: a new primary and the
+  previous `relay.cauldron.quest` fallback. A `wiz://` URI without an authority
+  uses them.
+
+The adapter still returns `{ signedTransaction }`; 0.2.5 has not renamed that
+result field, despite the newer wallet-page example calling it
+`signedTransactionHex`. `core` now exports `parseExtendedJson` and related
+decoders, but `decodeWizardConnectTransaction` remains the approval-path parser
+because it also checks source outputs and totals and shapes the preview.
+
+Wallet-side dapp sessions are still not persisted across a wallet reload, so
+pairing is lost on reload. Restoring them is follow-up work, not part of this
+bump. Advertising RPA in the standard `rpa_bip47` shape is a separate
+follow-up; OPTN ships no RPA extension data in this release.
+
 ## Verified integration notes — 2026-09-08
 
 The design notes below are historical. The adapter, connection manager, per-pairing
 relay identity storage, and approval UI now exist. Review the installed
-`@wizardconnect/wallet` 0.1.5 API alongside the current Riften documentation:
+`@wizardconnect/wallet` API (0.1.5 when these notes were written) alongside the
+current library documentation:
 the installed adapter returns `signedTransaction`, while the current wallet-page
 example calls that property `signedTransactionHex`. OPTN's manager consumes the
 installed API; do not rename that property solely to match the newer example.

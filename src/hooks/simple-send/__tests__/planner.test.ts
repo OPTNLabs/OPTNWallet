@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeCashAddress } from '@bitauth/libauth';
 
 import type { TransactionOutput, UTXO } from '../../../types/types';
-import { DUST, TOKEN_OUTPUT_SATS } from '../../../utils/constants';
+import { DUST } from '../../../utils/constants';
 import { createSimpleSendPlanner } from '../planner';
 
 const { buildTransactionMock } = vi.hoisted(() => ({
@@ -98,7 +98,7 @@ describe('simple-send planner', () => {
     });
   });
 
-  it('keeps the protocol minimum when a smaller BCH value is provided', () => {
+  it('sizes a token output from its dust threshold when the value is lower', () => {
     const planner = createSimpleSendPlanner({
       recipient: RECIPIENT,
       selectedCategory: 'a'.repeat(64),
@@ -110,7 +110,30 @@ describe('simple-send planner', () => {
     });
 
     expect(planner.makeTokenOutputForRecipientFT()).toMatchObject({
-      amount: TOKEN_OUTPUT_SATS,
+      amount: 651,
+    });
+  });
+
+  it('sizes an NFT output from its 128-byte commitment', () => {
+    const planner = createSimpleSendPlanner({
+      recipient: RECIPIENT,
+      selectedCategory: 'a'.repeat(64),
+      amountToken: '0',
+      tokenChangeAddress: 'bchtest:zchange',
+      selectedChangeAddress: 'bchtest:qchange',
+      dbUtxos: [],
+    });
+    const nftUtxo: UTXO = {
+      ...makeUtxo(5000, 1),
+      token: {
+        category: 'a'.repeat(64),
+        amount: 0,
+        nft: { capability: 'none', commitment: 'cd'.repeat(128) },
+      },
+    };
+
+    expect(planner.makeTokenOutputForRecipientNFT(nftUtxo)).toMatchObject({
+      amount: 1035,
     });
   });
 

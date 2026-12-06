@@ -10,7 +10,8 @@ import {
 } from '../../types/types';
 import DatabaseService from '../DatabaseManager/DatabaseService';
 import TransactionBuilderHelper from './TransactionBuilderHelper';
-import { DUST, TOKEN_OUTPUT_SATS } from '../../utils/constants';
+import { DUST } from '../../utils/constants';
+import { minTokenOutputSats } from '../../utils/tokenOutputSats';
 import { logError, logWarn, toErrorMessage } from '../../utils/errorHandling';
 import { classifyBroadcastFailure } from '../../utils/broadcastErrors';
 import { toTokenAwareCashAddress } from '../../utils/cashAddress';
@@ -462,8 +463,17 @@ export default function TransactionManager() {
             toTokenAwareCashAddress(recipientAddress);
         }
 
-        if (newOutput.amount < TOKEN_OUTPUT_SATS) {
-          newOutput.amount = TOKEN_OUTPUT_SATS;
+        const minSats = minTokenOutputSats(newOutput);
+        const currentSats =
+          typeof newOutput.amount === 'bigint'
+            ? newOutput.amount
+            : BigInt(
+                Number.isFinite(newOutput.amount)
+                  ? Math.trunc(newOutput.amount)
+                  : 0
+              );
+        if (currentSats < minSats) {
+          newOutput.amount = minSats;
         }
       } else if (genesisUtxo) {
         const isNftGenesis =
@@ -491,8 +501,17 @@ export default function TransactionManager() {
             toTokenAwareCashAddress(recipientAddress);
         }
 
-        if (newOutput.amount < TOKEN_OUTPUT_SATS) {
-          newOutput.amount = TOKEN_OUTPUT_SATS;
+        const minSats = minTokenOutputSats(newOutput);
+        const currentSats =
+          typeof newOutput.amount === 'bigint'
+            ? newOutput.amount
+            : BigInt(
+                Number.isFinite(newOutput.amount)
+                  ? Math.trunc(newOutput.amount)
+                  : 0
+              );
+        if (currentSats < minSats) {
+          newOutput.amount = minSats;
         }
       } else {
         console.warn(
@@ -540,9 +559,9 @@ export default function TransactionManager() {
     else if (typeof raw === 'number')
       sats = BigInt(Number.isFinite(raw) ? Math.trunc(raw) : 0);
 
-    // match TransactionBuilderHelper.prepareTransactionOutputs
+    // match TransactionBuilderHelper.prepareStandardOutput
     if (hasToken) {
-      const minTokenSats = BigInt(TOKEN_OUTPUT_SATS);
+      const minTokenSats = minTokenOutputSats(o);
       if (sats < minTokenSats) sats = minTokenSats;
     }
 
@@ -565,11 +584,25 @@ export default function TransactionManager() {
         return output;
       }
       if (!output.token) return output;
-      return {
+      const normalized: TransactionOutput = {
         recipientAddress: toTokenAwareCashAddress(output.recipientAddress),
         amount: output.amount,
         token: output.token,
       };
+      const minSats = minTokenOutputSats(normalized);
+      const current =
+        typeof normalized.amount === 'bigint'
+          ? normalized.amount
+          : BigInt(
+              Number.isFinite(normalized.amount)
+                ? Math.trunc(normalized.amount)
+                : 0
+            );
+      // Keep the built transaction and the returned outputs identical, so a
+      // caller computing the fee from finalOutputs sees the raised value.
+      return current < minSats
+        ? { ...normalized, amount: minSats }
+        : normalized;
     });
   }
 

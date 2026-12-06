@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeCashAddress } from '@bitauth/libauth';
 
 import type { AddonSDK } from '../../../../../services/AddonsSDK';
 import type { MintAppUtxo, MintOutputDraft } from '../../types';
 import { buildBootstrapPreview, buildMintPreview } from '../mintTransactions';
+
+const RECIPIENT = encodeCashAddress({
+  payload: Uint8Array.from([0x11, ...new Uint8Array(19).fill(0x22)]),
+  prefix: 'bitcoincash',
+  type: 'p2pkh',
+}).address;
 
 const { buildTransactionMock } = vi.hoisted(() => ({
   buildTransactionMock: vi.fn(),
@@ -29,7 +36,7 @@ function makeUtxo(patch: Partial<MintAppUtxo> = {}): MintAppUtxo {
 function makeDraft(patch: Partial<MintOutputDraft> = {}): MintOutputDraft {
   return {
     id: 'd1',
-    recipientCashAddr: 'bitcoincash:qrcp',
+    recipientCashAddr: RECIPIENT,
     sourceKey: `${'g'.repeat(64)}:0`,
     config: {
       mintType: 'FT',
@@ -144,8 +151,7 @@ describe('mintTransactions', () => {
         activeOutputDrafts: [makeDraft()],
         changeAddress: 'bitcoincash:qchange',
         sdkAddressBook: [],
-        tokenOutputSats: 546,
-      })
+        })
     ).rejects.toThrow(
       'Only genesis UTXOs or minting authority NFTs can be used as mint sources.'
     );
@@ -166,7 +172,7 @@ describe('mintTransactions', () => {
     const sdkFail = {
       tx: {
         addOutput: vi.fn().mockReturnValue({
-          recipientAddress: 'bitcoincash:qrcp',
+          recipientAddress: RECIPIENT,
           amount: 546n,
         }),
         build: vi.fn().mockResolvedValue({
@@ -185,8 +191,7 @@ describe('mintTransactions', () => {
         activeOutputDrafts: [makeDraft({ sourceKey: `${genesis.tx_hash}:0` })],
         changeAddress: 'bitcoincash:qchange',
         sdkAddressBook: [],
-        tokenOutputSats: 546,
-      })
+        })
     ).rejects.toThrow('Failed to build mint transaction.');
   });
 
@@ -194,7 +199,7 @@ describe('mintTransactions', () => {
     buildTransactionMock.mockResolvedValueOnce({
       errorMsg: '',
       finalOutputs: [
-        { recipientAddress: 'bitcoincash:qrcp', amount: 546n },
+        { recipientAddress: RECIPIENT, amount: 546n },
         { recipientAddress: 'bitcoincash:qchange', amount: 6000n },
       ],
       finalTransaction: 'c0de',
@@ -225,7 +230,7 @@ describe('mintTransactions', () => {
     });
 
     const addOutput = vi.fn().mockReturnValue({
-      recipientAddress: 'bitcoincash:qrcp',
+      recipientAddress: RECIPIENT,
       amount: 546n,
       token: {
         category: genesis.tx_hash,
@@ -238,7 +243,7 @@ describe('mintTransactions', () => {
       errorMsg: '',
       hex: 'c0de',
       finalOutputs: [
-        { recipientAddress: 'bitcoincash:qrcp', amount: 546n },
+        { recipientAddress: RECIPIENT, amount: 546n },
         { recipientAddress: 'bitcoincash:qchange', amount: 6000n },
       ],
     });
@@ -252,18 +257,17 @@ describe('mintTransactions', () => {
       activeOutputDrafts: [nftDraft],
       changeAddress: 'bitcoincash:qchange',
       sdkAddressBook: [
-        { address: 'bitcoincash:qrcp', tokenAddress: 'simpleledger:qrcp' },
+        { address: RECIPIENT, tokenAddress: 'simpleledger:qrcp' },
       ],
-      tokenOutputSats: 546,
     });
 
     expect(addOutput).toHaveBeenCalledWith(
-      'bitcoincash:qrcp',
-      546,
+      RECIPIENT,
+      657,
       0n,
       genesis.tx_hash,
       [genesis, fee],
-      [{ address: 'bitcoincash:qrcp', tokenAddress: 'simpleledger:qrcp' }],
+      [{ address: RECIPIENT, tokenAddress: 'simpleledger:qrcp' }],
       'mutable',
       'abcd'
     );
@@ -276,12 +280,12 @@ describe('mintTransactions', () => {
       errorMsg: '',
       finalOutputs: [
         {
-          recipientAddress: 'bitcoincash:qrcp',
+          recipientAddress: RECIPIENT,
           amount: 1000n,
           token: {
             category: 'c'.repeat(64),
             amount: 0n,
-            nft: { capability: 'none', commitment: 'new' },
+            nft: { capability: 'none', commitment: 'abcdef' },
           },
         },
         { recipientAddress: 'bitcoincash:qchange', amount: 4000n },
@@ -312,16 +316,16 @@ describe('mintTransactions', () => {
         mintType: 'NFT',
         ftAmount: '1',
         nftCapability: 'none',
-        nftCommitment: 'new',
+        nftCommitment: 'abcdef',
       },
     });
     const addOutput = vi.fn().mockReturnValue({
-      recipientAddress: 'bitcoincash:qrcp',
+      recipientAddress: RECIPIENT,
       amount: 1000n,
       token: {
         category: 'c'.repeat(64),
         amount: 0n,
-        nft: { capability: 'none', commitment: 'new' },
+        nft: { capability: 'none', commitment: 'abcdef' },
       },
     });
     const sdk = { tx: { addOutput } } as unknown as AddonSDK;
@@ -333,18 +337,17 @@ describe('mintTransactions', () => {
       activeOutputDrafts: [draft],
       changeAddress: 'bitcoincash:qchange',
       sdkAddressBook: [],
-      tokenOutputSats: 1000,
     });
 
     expect(addOutput).toHaveBeenCalledWith(
-      'bitcoincash:qrcp',
-      1000,
+      RECIPIENT,
+      660,
       0n,
       'c'.repeat(64),
       [authority, fee],
       [],
       'none',
-      'new'
+      'abcdef'
     );
     expect(out.inputsForBuild).toEqual([authority, fee]);
   });
@@ -355,7 +358,7 @@ describe('mintTransactions', () => {
       finalOutputs: [
         { recipientAddress: 'bitcoincash:qchange', amount: 1000n },
         { opReturn: ['BCMR'] },
-        { recipientAddress: 'bitcoincash:qrcp', amount: 546n },
+        { recipientAddress: RECIPIENT, amount: 546n },
       ],
       finalTransaction: 'c0de',
       bytecodeSize: 123,
@@ -376,7 +379,7 @@ describe('mintTransactions', () => {
     const draft = makeDraft({ sourceKey: `${genesis.tx_hash}:0` });
 
     const addOutput = vi.fn().mockReturnValue({
-      recipientAddress: 'bitcoincash:qrcp',
+      recipientAddress: RECIPIENT,
       amount: 546n,
       token: { category: genesis.tx_hash, amount: 1n },
     });
@@ -387,7 +390,7 @@ describe('mintTransactions', () => {
       finalOutputs: [
         { recipientAddress: 'bitcoincash:qchange', amount: 1000n },
         { opReturn: ['BCMR'] },
-        { recipientAddress: 'bitcoincash:qrcp', amount: 546n },
+        { recipientAddress: RECIPIENT, amount: 546n },
       ],
     });
 
@@ -400,7 +403,6 @@ describe('mintTransactions', () => {
       activeOutputDrafts: [draft],
       changeAddress: 'bitcoincash:qchange',
       sdkAddressBook: [],
-      tokenOutputSats: 546,
       bcmrPublication: {
         enabled: true,
         registryJson: '{"name":"demo"}',

@@ -12,7 +12,6 @@ import React, {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { TOKEN_OUTPUT_SATS } from '../../../utils/constants';
 
 import {
   generateBcmrRegistryJson,
@@ -1001,7 +1000,6 @@ const MintCashTokensPoCApp: React.FC = () => {
         activeOutputDrafts,
         changeAddress,
         sdkAddressBook,
-        tokenOutputSats: TOKEN_OUTPUT_SATS,
         bcmrPublication,
       });
 

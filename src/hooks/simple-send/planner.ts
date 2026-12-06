@@ -1,8 +1,9 @@
 import { TransactionOutput, UTXO } from '../../types/types';
 import TransactionService from '../../services/TransactionService';
-import { DUST, TOKEN_OUTPUT_SATS } from '../../utils/constants';
+import { DUST } from '../../utils/constants';
 import { toErrorMessage } from '../../utils/errorHandling';
 import { toTokenAwareCashAddress } from '../../utils/cashAddress';
+import { minTokenOutputSats } from '../../utils/tokenOutputSats';
 import { BuildResult, BchBuildResult } from './types';
 import { isConfirmed, sortLargestFirst, sumInputsSats } from './helpers';
 import {
@@ -10,6 +11,8 @@ import {
   requiredFeeForBytes,
   type FeePreferences,
 } from '../../apis/TransactionManager/feePolicy';
+
+type TokenBearingOutput = Exclude<TransactionOutput, { opReturn: string[] }>;
 
 type PlannerParams = {
   recipient: string;
@@ -32,16 +35,17 @@ export function createSimpleSendPlanner({
   recipient,
   selectedCategory,
   amountToken,
-  tokenOutputSats = TOKEN_OUTPUT_SATS,
+  tokenOutputSats,
   tokenChangeAddress,
   selectedChangeAddress,
   dbUtxos,
   hardwareWallet = false,
   feePreferences = {},
 }: PlannerParams) {
-  const recipientTokenOutputSats = Number.isFinite(tokenOutputSats)
-    ? Math.max(TOKEN_OUTPUT_SATS, Math.trunc(tokenOutputSats))
-    : TOKEN_OUTPUT_SATS;
+  const recipientTokenOutputSats =
+    typeof tokenOutputSats === 'number' && Number.isFinite(tokenOutputSats)
+      ? Math.trunc(tokenOutputSats)
+      : 0;
 
   function sortFeeUtxosPreferred(pool: UTXO[]) {
     return [...pool].sort((a, b) => {
@@ -63,8 +67,9 @@ export function createSimpleSendPlanner({
           ? BigInt(Math.trunc(rawAmount))
           : 0n;
 
-    if (output.token && amount < BigInt(TOKEN_OUTPUT_SATS)) {
-      return BigInt(TOKEN_OUTPUT_SATS);
+    if (output.token) {
+      const minTokenSats = minTokenOutputSats(output);
+      if (amount < minTokenSats) return minTokenSats;
     }
     return amount;
   }
@@ -162,7 +167,7 @@ export function createSimpleSendPlanner({
   }
 
   function makeTokenOutputForRecipientFT(): TransactionOutput {
-    return {
+    const output: TokenBearingOutput = {
       recipientAddress: toTokenAwareCashAddress(recipient),
       amount: recipientTokenOutputSats,
       token: {
@@ -170,21 +175,29 @@ export function createSimpleSendPlanner({
         amount: BigInt(amountToken || '0'),
       },
     };
+    return {
+      ...output,
+      amount: Math.max(
+        recipientTokenOutputSats,
+        Number(minTokenOutputSats(output))
+      ),
+    };
   }
 
   function makeTokenChangeOutputFT(remaining: bigint): TransactionOutput {
-    return {
+    const output: TokenBearingOutput = {
       recipientAddress: tokenChangeAddress || selectedChangeAddress,
-      amount: TOKEN_OUTPUT_SATS,
+      amount: 0,
       token: {
         category: selectedCategory,
         amount: remaining,
       },
     };
+    return { ...output, amount: Number(minTokenOutputSats(output)) };
   }
 
   function makeTokenOutputForRecipientNFT(nftUtxo: UTXO): TransactionOutput {
-    return {
+    const output: TokenBearingOutput = {
       recipientAddress: toTokenAwareCashAddress(recipient),
       amount: recipientTokenOutputSats,
       token: {
@@ -195,6 +208,13 @@ export function createSimpleSendPlanner({
           commitment: nftUtxo.token!.nft!.commitment,
         },
       },
+    };
+    return {
+      ...output,
+      amount: Math.max(
+        recipientTokenOutputSats,
+        Number(minTokenOutputSats(output))
+      ),
     };
   }
 

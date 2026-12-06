@@ -21,41 +21,57 @@ let wizardInitPromise: Promise<{
   walletId: number;
 }> | null = null;
 let wizardListenersBoundWalletId: number | null = null;
+let wizardListenerCleanup: (() => void) | null = null;
 
-function registerWizardListeners(manager: WalletConnectionManager, dispatch: AppDispatch) {
-  manager.on('connectionsChanged', () => {
-    dispatch(setActiveConnections(manager.getConnections()));
-  });
-
-  manager.on('connectionStatusChanged', () => {
-    dispatch(setActiveConnections(manager.getConnections()));
+export function registerWizardListeners(manager: WalletConnectionManager, dispatch: AppDispatch) {
+  const onConnectionsChanged = () => {
     const connections = manager.getConnections();
-    for (const [connectionId, connection] of Object.entries(connections)) {
-      if (
-        connection.status.status === 'disconnected' ||
-        connection.status.status === 'session_deleted'
-      ) {
-        dispatch(clearPendingSignRequestForConnection(connectionId));
-      }
-    }
-  });
+    dispatch(setActiveConnections(connections));
+    dispatch(
+      clearPendingSignRequestForMissingConnections(Object.keys(connections))
+    );
+  };
 
-  manager.on('pendingSignRequest', (request) => {
+  // A temporary relay disconnect or reconnect keeps a pending request: the dApp
+  // resends the same sequence after reconnecting, and the manager drops that
+  // replay as a duplicate. Clear only when the connection is removed.
+  const onConnectionStatusChanged = () => {
+    dispatch(setActiveConnections(manager.getConnections()));
+  };
+
+  const onPendingSignRequest = (request: PendingSignRequest) => {
     dispatch(setPendingSignRequest(request));
     dispatch(setActiveConnections(manager.getConnections()));
-  });
+  };
 
-  manager.on('remoteDisconnect', (connectionId) => {
+  const onRemoteDisconnect = (connectionId: string) => {
     dispatch(clearPendingSignRequestForConnection(connectionId));
     dispatch(setActiveConnections(manager.getConnections()));
-  });
+  };
 
-  manager.on('signCancelled', (connectionId, sequence) => {
+  const onSignCancelled = (connectionId: string, sequence: number) => {
     dispatch(clearPendingSignRequestBySequence({ connectionId, sequence }));
-  });
+  };
+
+  manager.on('connectionsChanged', onConnectionsChanged);
+  manager.on('connectionStatusChanged', onConnectionStatusChanged);
+  manager.on('pendingSignRequest', onPendingSignRequest);
+  manager.on('remoteDisconnect', onRemoteDisconnect);
+  manager.on('signCancelled', onSignCancelled);
+
+  return () => {
+    manager.off('connectionsChanged', onConnectionsChanged);
+    manager.off('connectionStatusChanged', onConnectionStatusChanged);
+    manager.off('pendingSignRequest', onPendingSignRequest);
+    manager.off('remoteDisconnect', onRemoteDisconnect);
+    manager.off('signCancelled', onSignCancelled);
+  };
 }
 
-async function initializeWizardConnect(walletId: number, dispatch: AppDispatch) {
+export async function initializeWizardConnect(
+  walletId: number,
+  dispatch: AppDispatch
+) {
   // A watch-only wallet cannot sign, and its row has no mnemonic for the
   // adapter to load. Skip the adapter entirely instead of throwing "Unable to
   // load wallet mnemonic for WizardConnect" on every open. syncWizardConnections
@@ -63,10 +79,13 @@ async function initializeWizardConnect(walletId: number, dispatch: AppDispatch) 
   // keep working without any per-wallet special-casing.
   const walletMetadata = await WalletManager().getWalletMetadata(walletId);
   if (!walletMetadata || walletMetadata.walletType === 'watch-only') {
+    wizardListenerCleanup?.();
+    wizardListenerCleanup = null;
     wizardManagerSingleton?.disconnectAll();
     wizardManagerSingleton = null;
     wizardAdapterSingleton = null;
     wizardListenersBoundWalletId = null;
+    dispatch(clearWizardManager());
     return {
       manager: null,
       activeConnections: {},
@@ -83,13 +102,23 @@ async function initializeWizardConnect(walletId: number, dispatch: AppDispatch) 
   }
 
   if (wizardManagerSingleton) {
+    // A retired manager may still finish an async disconnect. Detach it before
+    // the replacement starts so its events cannot clear the new approval state.
+    wizardListenerCleanup?.();
+    wizardListenerCleanup = null;
     wizardManagerSingleton.disconnectAll();
+    wizardManagerSingleton = null;
+    wizardAdapterSingleton = null;
+    wizardListenersBoundWalletId = null;
+    // A manager without listeners is deaf. Clear it before the replacement
+    // loads so a failed adapter creation leaves no manager, not a detached one.
+    dispatch(clearWizardManager());
   }
 
   wizardAdapterSingleton = await OptnWizardWalletAdapter.create(walletId);
   wizardManagerSingleton = new WalletConnectionManager(wizardAdapterSingleton);
   wizardListenersBoundWalletId = walletId;
-  registerWizardListeners(wizardManagerSingleton, dispatch);
+  wizardListenerCleanup = registerWizardListeners(wizardManagerSingleton, dispatch);
 
   return {
     manager: wizardManagerSingleton,
@@ -114,12 +143,12 @@ export const respondToWizardConnectSignRequest = createAsyncThunk(
   'wizardconnect/respondToSignRequest',
   async (
     args: { connectionId: string; sequence: number; approve: boolean },
-    { getState }
+    { getState, dispatch }
   ) => {
     const state = getState() as RootState;
     const manager = state.wizardconnect.manager;
     const pending = state.wizardconnect.pendingSignRequest;
-    if (!manager || !wizardAdapterSingleton || !pending) {
+    if (!pending) {
       throw new Error('WizardConnect signing state is unavailable');
     }
 
@@ -131,12 +160,25 @@ export const respondToWizardConnectSignRequest = createAsyncThunk(
     }
 
     if (!args.approve) {
-      await manager.sendSignError(
-        args.connectionId,
-        args.sequence,
-        'User rejected transaction signing'
-      );
-      return { approved: false, connections: manager.getConnections() };
+      // Close the dialog before delivery is attempted; a relay that is down
+      // must not keep the wallet blocked on a best-effort rejection.
+      dispatch(clearPendingSignRequest());
+      if (manager) {
+        void manager
+          .sendSignError(
+            args.connectionId,
+            args.sequence,
+            'User rejected transaction signing'
+          )
+          .catch((error) => {
+            logError('wizardconnect.rejectSend.rejected', error);
+          });
+      }
+      return { approved: false, connections: manager?.getConnections() ?? {} };
+    }
+
+    if (!manager || !wizardAdapterSingleton) {
+      throw new Error('WizardConnect signing state is unavailable');
     }
 
     const result = await wizardAdapterSingleton.signTransaction(pending.request);
@@ -240,6 +282,12 @@ const wizardconnectSlice = createSlice({
     ) => {
       state.pendingSignRequest = action.payload as typeof state.pendingSignRequest;
     },
+    clearWizardManager: (state) => {
+      state.manager = null;
+      state.activeConnections = {};
+      state.pendingSignRequest = null;
+      state.initializedWalletId = null;
+    },
     clearPendingSignRequest: (state) => {
       state.pendingSignRequest = null;
     },
@@ -248,6 +296,17 @@ const wizardconnectSlice = createSlice({
       action: PayloadAction<string>
     ) => {
       if (state.pendingSignRequest?.connectionId === action.payload) {
+        state.pendingSignRequest = null;
+      }
+    },
+    clearPendingSignRequestForMissingConnections: (
+      state,
+      action: PayloadAction<string[]>
+    ) => {
+      if (
+        state.pendingSignRequest &&
+        !action.payload.includes(state.pendingSignRequest.connectionId)
+      ) {
         state.pendingSignRequest = null;
       }
     },
@@ -323,9 +382,11 @@ const wizardconnectSlice = createSlice({
 });
 
 export const {
+  clearWizardManager,
   clearPendingSignRequest,
   clearPendingSignRequestBySequence,
   clearPendingSignRequestForConnection,
+  clearPendingSignRequestForMissingConnections,
   setActiveConnections,
   setPendingSignRequest,
 } = wizardconnectSlice.actions;

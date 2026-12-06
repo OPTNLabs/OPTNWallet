@@ -1318,9 +1318,11 @@ mod tests {
                 }),
             },
         );
-        // 0xef, category, bitfield, commitment length, 40 bytes, 9-byte amount.
-        assert_eq!(largest.serialized_size(), 8 + 1 + 84 + 25);
-        assert!(largest.dust_threshold() < 1_000);
+        // 0xef, category, bitfield, 1-byte commitment length, 128 bytes,
+        // 9-byte amount: 172 bytes before the script.
+        assert_eq!(largest.serialized_size(), 8 + 1 + 172 + 25);
+        assert_eq!(largest.dust_threshold(), 3 * (206 + 148));
+        assert!(largest.dust_threshold() < 1_100);
     }
 
     #[test]

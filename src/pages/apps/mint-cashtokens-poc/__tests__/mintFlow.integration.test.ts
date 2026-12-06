@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeCashAddress } from '@bitauth/libauth';
 import type { MintAppUtxo, MintOutputDraft } from '../types';
 import {
   buildBootstrapPreview,
   buildMintPreview,
   validateMintRequest,
 } from '../services';
+
+const RECIPIENT = encodeCashAddress({
+  payload: Uint8Array.from([0x11, ...new Uint8Array(19).fill(0x22)]),
+  prefix: 'bitcoincash',
+  type: 'p2pkh',
+}).address;
 
 const addOutputMock = vi.fn();
 const buildTransactionMock = vi.fn();
@@ -33,7 +40,7 @@ const makeUtxo = (patch: Partial<MintAppUtxo> = {}): MintAppUtxo =>
 
 const makeDraft = (patch: Partial<MintOutputDraft> = {}): MintOutputDraft => ({
   id: 'd1',
-  recipientCashAddr: 'bitcoincash:qrecipient',
+  recipientCashAddr: RECIPIENT,
   sourceKey: 'g1:0',
   config: {
     mintType: 'FT',
@@ -128,8 +135,7 @@ describe('mint flow services', () => {
       flatUtxos: [genesis, fee1, fee2],
       activeOutputDrafts: [draft],
       changeAddress: 'bitcoincash:qchange',
-      sdkAddressBook: [{ address: 'bitcoincash:qrecipient', tokenAddress: 'token:qrecipient' }],
-      tokenOutputSats: 546,
+      sdkAddressBook: [{ address: RECIPIENT, tokenAddress: 'token:qrecipient' }],
     });
 
     expect(buildTransactionMock).toHaveBeenCalledTimes(2);
@@ -157,7 +163,6 @@ describe('mint flow services', () => {
         activeOutputDrafts: [draft],
         changeAddress: 'bitcoincash:qchange',
         sdkAddressBook: [],
-        tokenOutputSats: 546,
       })
     ).rejects.toThrow(
       'No non-genesis UTXOs available to fund transaction fees.'
@@ -178,7 +183,6 @@ describe('mint flow services', () => {
         activeOutputDrafts: [draft],
         changeAddress: 'bitcoincash:qchange',
         sdkAddressBook: [],
-        tokenOutputSats: 546,
       })
     ).rejects.toThrow('Failed creating output');
   });
@@ -208,7 +212,6 @@ describe('mint flow services', () => {
         activeOutputDrafts: [draft],
         changeAddress: 'bitcoincash:qchange',
         sdkAddressBook: [],
-        tokenOutputSats: 546,
       })
     ).rejects.toThrow('Failed to build mint transaction.');
   });
