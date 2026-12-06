@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { shortenTxHash } from '../../utils/shortenHash';
-import { PREFIX, TOKEN_OUTPUT_SATS } from '../../utils/constants';
+import { PREFIX } from '../../utils/constants';
 import {
   parseAmountToSats,
   parseDecimalAmountToAtomic,
@@ -29,6 +29,7 @@ type UseSimpleSendViewModelParams = {
   amountToken: string;
   selectedTokenDecimals: number;
   tokenOutputBch: string;
+  tokenOutputMinSats: number;
 };
 
 export function useSimpleSendViewModel({
@@ -44,6 +45,7 @@ export function useSimpleSendViewModel({
   amountToken,
   selectedTokenDecimals,
   tokenOutputBch,
+  tokenOutputMinSats,
 }: UseSimpleSendViewModelParams) {
   const displayTokenName = useCallback(
     (category: string) => displayNameFor(category, tokenMeta),
@@ -121,8 +123,15 @@ export function useSimpleSendViewModel({
 
   const ftCategories = categories.filter((c) => c.ftAmount > 0n);
   const nftCategories = categories.filter((c) => c.isNft);
+  // An empty field means "use the computed minimum". For fungible sends the
+  // minimum depends only on the inputs review will use, so a typed value below
+  // it can be blocked here. An NFT preview minimum depends on holds that
+  // review re-reads, so it stays advisory: review enforces the minimum for the
+  // coin it actually selects.
   const validTokenOutputValue =
-    parseAmountToSats(tokenOutputBch) >= TOKEN_OUTPUT_SATS;
+    assetType === 'nft' ||
+    tokenOutputBch.trim() === '' ||
+    parseAmountToSats(tokenOutputBch) >= tokenOutputMinSats;
 
   const canReview =
     (assetType === 'bch' && !!recipient && !!amountBch) ||
