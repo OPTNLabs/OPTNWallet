@@ -42,6 +42,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use crate::network::Network;
+use crate::token::MAX_COMMITMENT_BYTES;
 
 /// The JSON Schema every registry points at.
 pub const SCHEMA_URI: &str = "https://cashtokens.org/bcmr-v2.schema.json";
@@ -67,9 +68,6 @@ pub const SPLIT_ID_TESTNET3: &str =
 /// Regtest has never split, so its split ID is its genesis block.
 pub const SPLIT_ID_REGTEST: &str =
     "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206";
-
-/// Largest NFT commitment the VM accepts since the May 2026 upgrade.
-pub const MAX_COMMITMENT_LENGTH: usize = 128;
 
 /// Type-and-serial layout: one type byte, then the serial as a VM number.
 ///
@@ -209,11 +207,11 @@ pub fn parse_bytecode(segments: &[FieldWidth]) -> Result<Vec<u8>, AuthorError> {
             FieldWidth::Rest => out.push(OP_TOALTSTACK),
         }
     }
-    if fixed_total > MAX_COMMITMENT_LENGTH {
+    if fixed_total > MAX_COMMITMENT_BYTES {
         return Err(AuthorError::new(
             ErrorField::NftBytecode,
             format!(
-                "Parse layout needs {fixed_total} bytes; NFT commitments hold at most {MAX_COMMITMENT_LENGTH}."
+                "Parse layout needs {fixed_total} bytes; NFT commitments hold at most {MAX_COMMITMENT_BYTES}."
             ),
         ));
     }
@@ -1332,6 +1330,15 @@ mod tests {
             to_hex(&parse_bytecode(&layout).unwrap()),
             "00cf517f7c6b527f7c6b547f7c6b517f7c6b547f7c6b547f7c6b547f7c6b01147f7c6b01227f7c6b6b"
         );
+    }
+
+    #[test]
+    fn parse_layouts_fit_the_commitment_limit() {
+        // The May 2026 upgrade lets a commitment hold 128 bytes; 129 does not.
+        assert!(parse_bytecode(&[FieldWidth::Fixed(100), FieldWidth::Fixed(28)]).is_ok());
+        let err = parse_bytecode(&[FieldWidth::Fixed(100), FieldWidth::Fixed(29)]).unwrap_err();
+        assert_eq!(err.field, ErrorField::NftBytecode);
+        assert!(err.message.contains("128"), "unexpected: {err}");
     }
 
     #[test]

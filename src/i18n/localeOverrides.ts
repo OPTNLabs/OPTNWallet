@@ -2407,7 +2407,7 @@ export const localeOverrides = {
     'nftConfig.mintingDescription':
       'سلطة NFT واحدة يمكنها إنشاء عدة NFTs لاحقة.',
     'nftConfig.commitment': 'التزام NFT',
-    'nftConfig.placeholder': 'حتى 40 بايت',
+    'nftConfig.placeholder': 'حتى 128 بايت',
     'nftConfig.done': 'تم',
     'assets.chipnet': 'Chipnet',
     'assets.tabBch': 'BCH',

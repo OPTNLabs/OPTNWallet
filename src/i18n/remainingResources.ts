@@ -561,7 +561,7 @@ export const remainingTranslations = {
     'nftConfig.mintingDescription':
       'one NFT authority that can create multiple next NFTs.',
     'nftConfig.commitment': 'NFT Commitment',
-    'nftConfig.placeholder': 'Up to 40 bytes',
+    'nftConfig.placeholder': 'Up to 128 bytes',
     'nftConfig.done': 'Done',
     'confirm.action': 'Confirm action',
     'confirm.cancel': 'Cancel',
@@ -2043,7 +2043,7 @@ export const remainingTranslations = {
     'nftConfig.mintingDescription':
       'una autoridad NFT que puede crear varios NFT posteriores.',
     'nftConfig.commitment': 'Compromiso del NFT',
-    'nftConfig.placeholder': 'Hasta 40 bytes',
+    'nftConfig.placeholder': 'Hasta 128 bytes',
     'nftConfig.done': 'Listo',
     'confirm.action': 'Confirmar acción',
     'confirm.cancel': 'Cancelar',
@@ -3038,7 +3038,7 @@ export const remainingTranslations = {
     'nftConfig.mutableDescription': '一个在花费时可以更新承诺值的 NFT。',
     'nftConfig.mintingDescription': '一个可以创建多个后续 NFT 的 NFT 权限。',
     'nftConfig.commitment': 'NFT 承诺值',
-    'nftConfig.placeholder': '最多 40 字节',
+    'nftConfig.placeholder': '最多 128 字节',
     'nftConfig.done': '完成',
     'confirm.action': '确认操作',
     'confirm.cancel': '取消',
