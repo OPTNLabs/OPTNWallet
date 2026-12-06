@@ -1,4 +1,5 @@
 import type { AddonCapability } from '../../types/addons';
+import { MAX_NFT_COMMITMENT_HEX_LENGTH } from './CashTokenProposalValidator';
 
 export const ADDON_SDK_VERSION = '1.6.0' as const;
 export const ADDON_SDK_PROTOCOL_VERSION = 1 as const;
@@ -54,7 +55,7 @@ export const ADDON_SDK_CASHTOKEN_INTENTS = [
 /** Public CashToken protocol limits used by proposal validation and builders. */
 export const ADDON_SDK_CASHTOKEN_LIMITS = {
   maxFungibleAmount: '9223372036854775807',
-  maxNftCommitmentBytes: 40,
+  maxNftCommitmentBytes: MAX_NFT_COMMITMENT_HEX_LENGTH / 2,
   tokenOutputMinimumSats: 1000,
 } as const;
 

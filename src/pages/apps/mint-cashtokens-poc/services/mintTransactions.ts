@@ -1,6 +1,7 @@
 import TransactionManager from '../../../../apis/TransactionManager/TransactionManager';
 import TransactionService from '../../../../services/TransactionService';
-import type { TransactionOutput } from '../../../../types/types';
+import type { Token, TransactionOutput } from '../../../../types/types';
+import { minTokenOutputSats } from '../../../../utils/tokenOutputSats';
 import type {
   MintAppUtxo,
   MintBcmrPublication,
@@ -89,7 +90,6 @@ type BuildMintPreviewParams = {
   activeOutputDrafts: MintOutputDraft[];
   changeAddress: string;
   sdkAddressBook: WalletAddressRecord[];
-  tokenOutputSats: number;
   bcmrPublication?: MintBcmrPublication;
 };
 
@@ -102,7 +102,6 @@ export async function buildMintPreview({
   activeOutputDrafts,
   changeAddress,
   sdkAddressBook,
-  tokenOutputSats,
   bcmrPublication,
 }: BuildMintPreviewParams): Promise<{
   built: BuildResult;
@@ -163,11 +162,27 @@ export async function buildMintPreview({
       const category = src.token?.category ?? src.tx_hash;
       const isNFT = d.config.mintType === 'NFT';
       const tokenAmount = isNFT ? 0n : toBigIntSafe(d.config.ftAmount);
+      const token: Token = {
+        category,
+        amount: tokenAmount,
+        ...(isNFT && {
+          nft: {
+            capability: d.config.nftCapability,
+            commitment: d.config.nftCommitment,
+          },
+        }),
+      };
+      const outputSats = Number(
+        minTokenOutputSats({
+          recipientAddress: d.recipientCashAddr,
+          token,
+        })
+      );
 
       const out = addOutputFromSdk
         ? addOutputFromSdk(
             d.recipientCashAddr,
-            tokenOutputSats,
+            outputSats,
             tokenAmount,
             category,
             inputsForBuild,
@@ -177,7 +192,7 @@ export async function buildMintPreview({
           )
         : addOutputFromManager(
             d.recipientCashAddr,
-            tokenOutputSats,
+            outputSats,
             tokenAmount,
             category,
             inputsForBuild,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeCashAddress } from '@bitauth/libauth';
 
 import type { TransactionHistoryItem, UTXO } from '../../../types/types';
 import TransactionManager from '../TransactionManager';
@@ -6,10 +7,25 @@ import DatabaseService from '../../DatabaseManager/DatabaseService';
 import ElectrumService from '../../../services/ElectrumService';
 import TransactionBuilderHelper from '../TransactionBuilderHelper';
 import { store } from '../../../state/store';
-import { TOKEN_OUTPUT_SATS } from '../../../utils/constants';
 import OutboundTransactionTracker from '../../../services/OutboundTransactionTracker';
 import { invoke } from '@tauri-apps/api/core';
 import { isDesktopPlatform } from '../../../utils/platform';
+
+const TOKEN_CATEGORY = 'ab'.repeat(32);
+const TOKEN_RECIPIENT_PAYLOAD = Uint8Array.from([
+  0x11,
+  ...new Uint8Array(19).fill(0x22),
+]);
+const PLAIN_TOKEN_RECIPIENT = encodeCashAddress({
+  payload: TOKEN_RECIPIENT_PAYLOAD,
+  prefix: 'bitcoincash',
+  type: 'p2pkh',
+}).address;
+const TOKEN_RECIPIENT = encodeCashAddress({
+  payload: TOKEN_RECIPIENT_PAYLOAD,
+  prefix: 'bitcoincash',
+  type: 'p2pkhWithTokens',
+}).address;
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('../../../wasm/optn-core', () => ({
@@ -22,13 +38,30 @@ vi.mock('../../../utils/platform', () => ({
   isDesktopPlatform: vi.fn(() => false),
 }));
 
-vi.mock('../../../utils/cashAddress', () => ({
-  toTokenAwareCashAddress: vi.fn((address: string) =>
-    address.includes(':q')
-      ? address.replace(':q', ':z')
-      : `converted:${address}`
-  ),
-}));
+vi.mock('../../../utils/cashAddress', async () => {
+  const { decodeCashAddress, encodeCashAddress } = await import(
+    '@bitauth/libauth'
+  );
+  return {
+    toTokenAwareCashAddress: vi.fn((address: string) => {
+      const decoded = decodeCashAddress(address);
+      if (typeof decoded === 'string') {
+        throw new Error(`Invalid recipient address: ${address}`);
+      }
+      if (
+        decoded.type === 'p2pkhWithTokens' ||
+        decoded.type === 'p2shWithTokens'
+      ) {
+        return address;
+      }
+      return encodeCashAddress({
+        prefix: decoded.prefix,
+        type: decoded.type === 'p2sh' ? 'p2shWithTokens' : 'p2pkhWithTokens',
+        payload: decoded.payload,
+      }).address;
+    }),
+  };
+});
 
 vi.mock('../../DatabaseManager/DatabaseService', () => ({
   default: vi.fn(),
@@ -409,28 +442,28 @@ describe('TransactionManager', () => {
         tx_hash: 'c'.repeat(64),
         tx_pos: 1,
         value: 2000,
-        token: { category: 'cat1', amount: 100 },
+        token: { category: TOKEN_CATEGORY, amount: 100 },
       },
     ];
 
     const out = tm.addOutput(
-      'bitcoincash:qrecipient',
+      PLAIN_TOKEN_RECIPIENT,
       1,
       50,
-      'cat1',
+      TOKEN_CATEGORY,
       selectedUtxos,
       [
         {
-          address: 'bitcoincash:qrecipient',
-          tokenAddress: 'simpleledger:qrecipient',
+          address: PLAIN_TOKEN_RECIPIENT,
+          tokenAddress: TOKEN_RECIPIENT,
         },
       ]
     );
 
     expect(out).toBeDefined();
-    expect(out?.recipientAddress).toBe('simpleledger:qrecipient');
-    expect(out?.token).toEqual({ category: 'cat1', amount: 50 });
-    expect(Number(out?.amount)).toBeGreaterThanOrEqual(TOKEN_OUTPUT_SATS);
+    expect(out?.recipientAddress).toBe(TOKEN_RECIPIENT);
+    expect(out?.token).toEqual({ category: TOKEN_CATEGORY, amount: 50 });
+    expect(Number(out?.amount)).toBe(651);
 
     expect(mockedStore.dispatch).toHaveBeenCalledTimes(1);
   });
@@ -445,22 +478,22 @@ describe('TransactionManager', () => {
         tx_hash: 'c'.repeat(64),
         tx_pos: 1,
         value: 2000,
-        token: { category: 'cat1', amount: 100 },
+        token: { category: TOKEN_CATEGORY, amount: 100 },
       },
     ];
 
     const out = tm.addOutput(
-      'bitcoincash:qexternal',
+      PLAIN_TOKEN_RECIPIENT,
       1,
       50,
-      'cat1',
+      TOKEN_CATEGORY,
       selectedUtxos,
       []
     );
 
     expect(out).toBeDefined();
-    expect(out?.recipientAddress).toBe('bitcoincash:zexternal');
-    expect(out?.token).toEqual({ category: 'cat1', amount: 50 });
+    expect(out?.recipientAddress).toBe(TOKEN_RECIPIENT);
+    expect(out?.token).toEqual({ category: TOKEN_CATEGORY, amount: 50 });
   });
 
   it('buildTransaction auto-adds change output when possible', async () => {
@@ -569,15 +602,15 @@ describe('TransactionManager', () => {
         tx_hash: 'e'.repeat(64),
         tx_pos: 0,
         value: 3000,
-        token: { category: 'cat1', amount: 10 },
+        token: { category: TOKEN_CATEGORY, amount: 10 },
       },
     ];
 
     const outputs = [
       {
-        recipientAddress: 'bitcoincash:qdest',
+        recipientAddress: PLAIN_TOKEN_RECIPIENT,
         amount: 546,
-        token: { category: 'cat1', amount: 3n },
+        token: { category: TOKEN_CATEGORY, amount: 3n },
       },
     ];
 
@@ -591,11 +624,17 @@ describe('TransactionManager', () => {
     expect(res.errorMsg).toBe('');
     expect(buildTransaction).toHaveBeenNthCalledWith(1, selectedUtxos, [
       {
-        recipientAddress: 'bitcoincash:zdest',
-        amount: 546,
-        token: { category: 'cat1', amount: 3n },
+        recipientAddress: TOKEN_RECIPIENT,
+        amount: 651n,
+        token: { category: TOKEN_CATEGORY, amount: 3n },
       },
     ]);
+    // The returned outputs must carry the same raised amount the builder
+    // serialized, or a caller computing the fee sees a phantom surplus.
+    expect(res.finalOutputs?.[0]).toMatchObject({
+      recipientAddress: TOKEN_RECIPIENT,
+      amount: 651n,
+    });
   });
 
   it('buildTransaction enables implicit fungible token burn when requested', async () => {
@@ -618,15 +657,15 @@ describe('TransactionManager', () => {
         tx_hash: 'f'.repeat(64),
         tx_pos: 0,
         value: 3000,
-        token: { category: 'cat1', amount: 10 },
+        token: { category: TOKEN_CATEGORY, amount: 10 },
       },
     ];
 
     const outputs = [
       {
-        recipientAddress: 'bitcoincash:qdest',
+        recipientAddress: PLAIN_TOKEN_RECIPIENT,
         amount: 546,
-        token: { category: 'cat1', amount: 3n },
+        token: { category: TOKEN_CATEGORY, amount: 3n },
       },
     ];
 

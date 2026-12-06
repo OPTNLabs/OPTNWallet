@@ -7,6 +7,7 @@ import {
   ADDON_SDK_CASHTOKEN_INTENTS,
   ADDON_SDK_CASHTOKEN_LIMITS,
 } from '../SDKContract';
+import { MAX_NFT_COMMITMENT_HEX_LENGTH } from '../CashTokenProposalValidator';
 import {
   createPublicAddonSDK,
   sanitizeAddonAuditEvent,
@@ -59,6 +60,10 @@ describe('SDKContract', () => {
     expect(info.methods.bcmr).toContain('getTokenMetadataState');
     expect(info.cashTokenIntents).toBe(ADDON_SDK_CASHTOKEN_INTENTS);
     expect(info.cashTokenLimits).toBe(ADDON_SDK_CASHTOKEN_LIMITS);
+    expect(info.cashTokenLimits.maxNftCommitmentBytes).toBe(
+      MAX_NFT_COMMITMENT_HEX_LENGTH / 2
+    );
+    expect(info.cashTokenLimits.maxNftCommitmentBytes).toBe(128);
   });
 
   it('public SDK facade removes internal transaction and key-bearing methods', () => {
