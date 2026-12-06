@@ -59,6 +59,7 @@ export type RpaActivityPayload = {
 };
 
 export type CauldronActivityPosition = {
+  dex?: 'guanaco' | 'cauldron';
   poolId: string;
   txHash: string;
   outputIndex: number;
@@ -836,6 +837,7 @@ function positionToActivity(
   position: CauldronWalletPoolPosition
 ): CauldronActivityPosition {
   return {
+    dex: position.pool.version === 'guanaco-v1' ? 'guanaco' : 'cauldron',
     poolId: poolId(position.pool),
     txHash: position.pool.txHash,
     outputIndex: position.pool.outputIndex,
@@ -944,8 +946,7 @@ export async function syncWalletSpecialActivities(params: {
   isCurrent?: () => boolean;
 }): Promise<WalletSpecialActivityRecord[]> {
   const isCurrentBeforeContext = () =>
-    walletScopeIsCurrent(params.walletId) &&
-    (params.isCurrent?.() ?? true);
+    walletScopeIsCurrent(params.walletId) && (params.isCurrent?.() ?? true);
   if (!isCurrentBeforeContext()) return [];
 
   const context = await getWalletContext(params.walletId);

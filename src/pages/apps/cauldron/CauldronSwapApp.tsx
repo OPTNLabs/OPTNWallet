@@ -1,9 +1,17 @@
 // @ts-nocheck WIP app surface; see docs/wip-typecheck-exclusions.md
+import {
+  poolDexLabel,
+  routeDexLabel,
+  routeProtocolCharge,
+} from '../../../services/cauldron/guanaco';
+import { DexSplit } from './DexSplit';
+import { guanacoBps } from '../../../services/cauldron/guanaco';
 
 import React, {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,7 +51,6 @@ import {
   buildCauldronPoolWithdrawRequest,
   CAULDRON_TARGET_FEE_RATE_SATS_PER_BYTE,
   analyzeCauldronMarketLiquidity,
-  collectWalletCreatedCauldronPoolCandidates,
   detectCauldronWalletPoolPositions,
   fetchCauldronDerivedWalletAddresses,
   fetchNormalizedCauldronPools,
@@ -58,7 +65,6 @@ import {
   signAndBroadcastCauldronMerchantPaymentRequest,
   signAndBroadcastCauldronTradeRequest,
   signAndBroadcastCauldronPoolWithdrawRequest,
-  tryParseCauldronPoolFromUtxo,
   type BuiltCauldronTradeRequest,
   type CauldronAggregatedApyResponse,
   type CauldronPool,
@@ -78,16 +84,15 @@ import {
 } from '../../../services/cauldron/amount';
 import {
   assertWalletInputsStillAvailable,
-  fetchCurrentCauldronPools,
-  fetchCurrentQuotedPoolsFromCauldron,
   fetchCurrentQuotedPoolsFromChain,
   fetchCurrentLiquidityPoolsFromChain,
   fetchVisiblePoolsFromChain,
   getPoolSelectionId,
-  resolveCurrentPoolForReview,
 } from './preflight';
 import { ContainedSwipeConfirmModal } from '../mint-cashtokens-poc/components/uiPrimitives';
 import { getReturnPath } from '../../../utils/navigation';
+import bchLogo from '../fundme/bch.png';
+import TokenAvatar from '../../../components/ui/TokenAvatar';
 import TokenIdentityBadge from '../../../components/ui/TokenIdentityBadge';
 import {
   formatAtomicTokenAmount,
@@ -123,6 +128,13 @@ import {
 } from './reviewBinding';
 import OutboundTransactionTracker from '../../../services/OutboundTransactionTracker';
 import {
+  getTradeNetworkFee,
+  getMerchantWalletBchDebit,
+  buildCreatedPoolParametersByLockingBytecode,
+  fetchWalletCreatedCauldronPools,
+  deserializePendingWalletPoolPositions,
+  parseWalletOwnedChainPools,
+  resolvePoolWithdrawalOwnerAddress,
   formatTimestamp,
   dedupeWalletPoolPositionsForDisplay,
   shortTokenId,
@@ -368,7 +380,7 @@ function logCauldronTxPlan(
   payload: Record<string, unknown>
 ): void {
   if (!import.meta.env.DEV) return;
-  console.debug('[Cauldron:TX]', { stage, payload });
+  console.debug('[DEX:TX]', { stage, payload });
 }
 
 function getErrorMessage(error: unknown): string {
@@ -386,60 +398,6 @@ function serializePendingWalletPoolPositions(
     historyPoolId: position.historyPoolId ?? null,
     detectionSource: position.detectionSource,
   }));
-}
-
-function deserializePendingWalletPoolPositions(
-  raw: string | null
-): CauldronWalletPoolPosition[] {
-  const parsed = deserializeFromStorage<unknown>(raw);
-  if (!Array.isArray(parsed)) return [];
-
-  function normalizePersistedPool(
-    pool: PersistedPendingWalletPoolPosition['pool']
-  ): CauldronPool {
-    const withdrawPublicKeyHash = resolveCauldronPoolWithdrawPublicKeyHash({
-      output: pool.output,
-      parameters: pool.parameters,
-    });
-    return {
-      ...pool,
-      parameters: {
-        withdrawPublicKeyHash,
-      },
-      output: {
-        ...pool.output,
-        lockingBytecode: ensureUint8Array(pool.output.lockingBytecode),
-      },
-    };
-  }
-
-  return parsed.flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return [];
-    const candidate = entry as PersistedPendingWalletPoolPosition;
-    if (
-      !candidate.pool ||
-      !candidate.pool.output ||
-      !candidate.pool.parameters
-    ) {
-      return [];
-    }
-    return [
-      {
-        pool: normalizePersistedPool(candidate.pool),
-        ownerAddress:
-          typeof candidate.ownerAddress === 'string'
-            ? candidate.ownerAddress
-            : null,
-        historyPoolId:
-          typeof candidate.historyPoolId === 'string'
-            ? candidate.historyPoolId
-            : null,
-        matchingNftUtxos: [],
-        hasMatchingTokenNft: false,
-        detectionSource: candidate.detectionSource ?? 'owner_pkh',
-      },
-    ];
-  });
 }
 
 function serializeWalletPoolPositions(
@@ -493,18 +451,6 @@ function loadCreatedWalletPoolTokenCategories(
         .filter((tokenId): tokenId is string => Boolean(tokenId))
     ),
   ];
-}
-
-function buildCreatedPoolParametersByLockingBytecode(
-  pools: Array<CauldronPool | CauldronWalletPoolPosition>
-): Map<string, Uint8Array> {
-  const byBytecode = new Map<string, Uint8Array>();
-  for (const entry of pools) {
-    const pool = 'pool' in entry ? entry.pool : entry;
-    const bytecodeHex = binToHex(pool.output.lockingBytecode).toLowerCase();
-    byBytecode.set(bytecodeHex, pool.parameters.withdrawPublicKeyHash);
-  }
-  return byBytecode;
 }
 
 function collectPoolTokenCategories(
@@ -694,12 +640,13 @@ function findMinExecutableRouteAmount(params: {
 
 function mergeTokenCatalog(
   apiTokens: NormalizedCauldronToken[],
-  pools: CauldronPool[]
+  pools: CauldronPool[],
+  addGuanacoLiquidity = false
 ): NormalizedCauldronToken[] {
   const byId = new Map<string, NormalizedCauldronToken>();
 
   for (const token of apiTokens) {
-    byId.set(token.tokenId, token);
+    byId.set(token.tokenId, { ...token });
   }
 
   for (const pool of pools) {
@@ -713,6 +660,9 @@ function mergeTokenCatalog(
         tvlSats: 0,
       });
     }
+    if (addGuanacoLiquidity && pool.version === 'guanaco-v1')
+      byId.get(pool.output.tokenCategory)!.tvlSats +=
+        2 * Number(pool.output.amountSatoshis);
   }
 
   return [...byId.values()].sort((a, b) => {
@@ -918,98 +868,14 @@ function mergeWalletUtxoLists(res: {
   return [...byOutpoint.values()];
 }
 
-function stripChaingraphHexBytes(value: unknown): string {
-  if (!value) return '';
-  return String(value)
-    .trim()
-    .toLowerCase()
-    .replace(/^\\x/i, '')
-    .replace(/^0x/i, '');
-}
-
-function getChainRowLockingBytecode(
-  row: Record<string, unknown>,
-  fallback: Uint8Array
-): Uint8Array {
-  const lockingBytecodeHex = stripChaingraphHexBytes(
-    row.locking_bytecode ?? row.lockingBytecode
-  );
-  return lockingBytecodeHex ? hexToBin(lockingBytecodeHex) : fallback;
-}
-
-function parseWalletOwnedChainPools(params: {
-  rows: Array<Record<string, unknown>>;
-  ownerAddress: string | null;
-  withdrawPublicKeyHash: Uint8Array | null;
-}): Array<{ pool: CauldronPool; historyPoolId: string | null }> {
-  const { rows, ownerAddress, withdrawPublicKeyHash } = params;
-  return rows.flatMap((row) => {
-    const category = stripChaingraphHexBytes(row.token_category);
-    const txHash = stripChaingraphHexBytes(
-      row.transaction_hash ?? row.txid ?? row.tx_hash ?? row.new_utxo_txid
-    );
-    const outputIndex = Number(
-      row.output_index ?? row.tx_pos ?? row.vout ?? row.new_utxo_n ?? 0
-    );
-    const valueSatoshis = parseSatoshis(
-      row.value_satoshis ?? row.value ?? row.sats ?? row.amount
-    );
-    const fungibleTokenAmount = parseSatoshis(
-      row.fungible_token_amount ??
-        row.token_amount ??
-        row.amount_token ??
-        row.tokenAmount ??
-        row.tokens
-    );
-    const lockingBytecode = getChainRowLockingBytecode(row, new Uint8Array());
-
-    if (
-      !category ||
-      !txHash ||
-      fungibleTokenAmount <= 0n ||
-      valueSatoshis <= 0n ||
-      !withdrawPublicKeyHash
-    ) {
-      return [];
-    }
-
-    const parsed = tryParseCauldronPoolFromUtxo(
-      {
-        tx_hash: txHash,
-        tx_pos: outputIndex,
-        value: Number(valueSatoshis),
-        amount: Number(valueSatoshis),
-        token: {
-          category,
-          amount: fungibleTokenAmount,
-        },
-        lockingBytecode,
-      },
-      { withdrawPublicKeyHash }
-    );
-    if (!parsed) return [];
-
-    return [
-      {
-        pool: {
-          ...parsed,
-          ownerAddress,
-          ownerPublicKeyHash: binToHex(withdrawPublicKeyHash),
-        },
-        historyPoolId:
-          typeof row.pool_id === 'string' && row.pool_id.trim()
-            ? row.pool_id.trim()
-            : null,
-      },
-    ];
-  });
-}
-
 async function fetchWalletOwnedPoolsFromChain(params: {
   sdk: AddonSDK;
   lockingBytecodes: Uint8Array[];
   tokenIds: string[];
-  createdPoolParametersByLockingBytecode: Map<string, Uint8Array>;
+  createdPoolParametersByLockingBytecode: Map<
+    string,
+    CauldronPool['parameters']
+  >;
 }): Promise<CauldronWalletPoolPosition[]> {
   const {
     sdk,
@@ -1031,14 +897,14 @@ async function fetchWalletOwnedPoolsFromChain(params: {
           const rows = Array.isArray(response?.data?.output)
             ? (response.data.output as Array<Record<string, unknown>>)
             : [];
-          const withdrawPublicKeyHash =
+          const parameters =
             createdPoolParametersByLockingBytecode.get(
               lockingBytecodeHex.toLowerCase()
             ) ?? null;
           const parsed = parseWalletOwnedChainPools({
             rows,
             ownerAddress: null,
-            withdrawPublicKeyHash,
+            parameters,
           });
           return parsed;
         } catch {
@@ -1144,94 +1010,6 @@ function filterWalletPoolPositionsOwnedByWallet(
       walletAddresses.has(positionOwnerAddress)
     );
   });
-}
-
-function resolveWalletAddressForPublicKeyHash(
-  addresses: Array<{ address: string; tokenAddress?: string }>,
-  targetPublicKeyHash: Uint8Array
-): string | null {
-  const targetHex = binToHex(targetPublicKeyHash).toLowerCase();
-  for (const entry of addresses) {
-    for (const candidateAddress of [entry.address, entry.tokenAddress]) {
-      if (!candidateAddress) continue;
-      try {
-        if (
-          binToHex(derivePublicKeyHash(candidateAddress)).toLowerCase() ===
-          targetHex
-        ) {
-          return entry.address || candidateAddress;
-        }
-      } catch {
-        continue;
-      }
-    }
-  }
-  return null;
-}
-
-function resolvePoolWithdrawalOwnerAddress(args: {
-  addresses: Array<{ address: string; tokenAddress?: string }>;
-  poolOwnerAddress?: string | null;
-  withdrawPublicKeyHash: Uint8Array;
-}): string {
-  const { addresses, poolOwnerAddress, withdrawPublicKeyHash } = args;
-  return (
-    poolOwnerAddress?.trim() ||
-    resolveWalletAddressForPublicKeyHash(addresses, withdrawPublicKeyHash) ||
-    addresses[0]?.address ||
-    addresses[0]?.tokenAddress ||
-    ''
-  );
-}
-
-async function fetchWalletCreatedCauldronPools(
-  walletId: number,
-  network: Network,
-  apiClient = new CauldronApiClient(network)
-): Promise<CauldronPool[]> {
-  const walletScopedRecords =
-    await OutboundTransactionTracker.listAll(walletId);
-  let candidates =
-    collectWalletCreatedCauldronPoolCandidates(walletScopedRecords);
-
-  if (candidates.length === 0) {
-    const allRecords = await OutboundTransactionTracker.listAll(null);
-    if (allRecords.length > walletScopedRecords.length) {
-      candidates = collectWalletCreatedCauldronPoolCandidates(allRecords);
-    }
-  }
-
-  if (candidates.length === 0) return [];
-
-  const candidateKeys = new Set(
-    candidates.map(
-      (candidate) => `${candidate.txHash}:${candidate.outputIndex}`
-    )
-  );
-  const tokenIds = [
-    ...new Set(candidates.map((candidate) => candidate.tokenCategory)),
-  ];
-  const pools = new Map<string, CauldronPool>();
-
-  const rowsByToken = await Promise.allSettled(
-    tokenIds.map((tokenId) =>
-      fetchNormalizedCauldronPools(network, apiClient, tokenId)
-    )
-  );
-
-  for (const settled of rowsByToken) {
-    if (settled.status !== 'fulfilled') continue;
-    for (const pool of settled.value) {
-      const selectionId = getPoolSelectionId(pool);
-      const candidateKey = `${pool.txHash}:${pool.outputIndex}`;
-      if (!candidateKeys.has(candidateKey)) continue;
-      if (!pools.has(selectionId)) {
-        pools.set(selectionId, pool);
-      }
-    }
-  }
-
-  return [...pools.values()];
 }
 
 function dedupeWalletAddressEntries(
@@ -1352,7 +1130,6 @@ async function buildTradeWithFunding(params: {
   minimumDemand?: bigint;
   requiredTokenAmount?: bigint;
   merchantPaymentTerms?: ReturnType<typeof getMerchantPaymentTerms>;
-  requireAdditionalBchUtxo?: boolean;
 }) {
   const {
     walletId,
@@ -1370,7 +1147,6 @@ async function buildTradeWithFunding(params: {
     minimumDemand,
     requiredTokenAmount,
     merchantPaymentTerms,
-    requireAdditionalBchUtxo = false,
   } = params;
 
   const walletKeys = await KeyService.retrieveKeys(walletId);
@@ -1458,12 +1234,7 @@ async function buildTradeWithFunding(params: {
         )} atoms across ${tokenFunding.candidateCount} UTXOs.`
       );
     }
-    const firstExtraBch = requireAdditionalBchUtxo ? 1 : 0;
-    for (
-      let extraBch = firstExtraBch;
-      extraBch <= sortedBchUtxos.length;
-      extraBch += 1
-    ) {
+    for (let extraBch = 0; extraBch <= sortedBchUtxos.length; extraBch += 1) {
       try {
         const walletInputs = await resolveCauldronFundingInputs(walletId, [
           ...tokenFunding.selected,
@@ -1587,12 +1358,7 @@ async function buildTradeWithFunding(params: {
     inputCount: number;
     expansionCount: number;
   }> = [];
-  const firstExtraBch = requireAdditionalBchUtxo ? 1 : 0;
-  for (
-    let extraBch = firstExtraBch;
-    extraBch <= sortedBchUtxos.length;
-    extraBch += 1
-  ) {
+  for (let extraBch = 0; extraBch <= sortedBchUtxos.length; extraBch += 1) {
     const selected = [
       ...tokenFunding.selected,
       ...sortedBchUtxos.slice(0, extraBch),
@@ -1636,6 +1402,7 @@ async function buildTradeWithFunding(params: {
 }
 
 async function buildPoolDepositWithFunding(params: {
+  feeLevel?: number;
   walletId: number;
   allUtxos: UTXO[];
   tokenCategoryHex: string;
@@ -1728,6 +1495,7 @@ async function buildPoolDepositWithFunding(params: {
         selected
       );
       return buildCauldronPoolDepositRequest({
+        feeLevel: params.feeLevel,
         walletInputs,
         withdrawPublicKeyHash,
         tokenCategoryHex,
@@ -1841,40 +1609,12 @@ async function resolveMerchantProposalTrades(
   // chain state first instead of waiting on the general live-pool feed. This
   // keeps buyer preparation responsive and prevents a refreshed market view
   // from silently substituting a different LP UTXO into a fixed payment.
-  try {
-    const chain = await fetchCurrentQuotedPoolsFromChain({
+  const { resolvedPools, missingQuotedPoolCount } =
+    await fetchCurrentQuotedPoolsFromChain({
       sdk,
       quotedPools: proposal.route.trades.map((trade) => trade.pool),
       forceRefresh: true,
     });
-    if (chain.missingQuotedPoolCount === 0) {
-      return proposal.route.trades.map((trade) => {
-        const pool = chain.resolvedPools.find(
-          (candidate) =>
-            candidate.txHash.toLowerCase() ===
-              trade.pool.txHash.toLowerCase() &&
-            candidate.outputIndex === trade.pool.outputIndex
-        );
-        if (!pool) {
-          throw new Error(
-            `LP pool input ${trade.pool.txHash}:${trade.pool.outputIndex} could not be refreshed.`
-          );
-        }
-        return { ...trade, pool };
-      });
-    }
-  } catch {
-    // Fall through to the public Cauldron feed when the chain preflight
-    // service is temporarily unavailable. Exact outpoints are still checked
-    // below before the transaction is built.
-  }
-
-  const live = await fetchCurrentQuotedPoolsFromCauldron({
-    network: proposal.network,
-    quotedPools: proposal.route.trades.map((trade) => trade.pool),
-  });
-  const resolvedPools = live.resolvedPools;
-  const missingQuotedPoolCount = live.missingQuotedPoolCount;
   if (missingQuotedPoolCount > 0) {
     throw new Error(
       'One or more LP pool inputs are no longer unspent. Ask the merchant for a fresh proposal.'
@@ -1974,6 +1714,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   );
   const walletContext = sdk.wallet.getContext();
 
+  const [poolDex, setPoolDex] = useState<'guanaco' | 'cauldron'>('guanaco');
+  const [feeLevel, setFeeLevel] = useState(2);
+  const selectedFee =
+    currentNetwork === 'mainnet' && poolDex === 'guanaco'
+      ? feeLevel
+      : undefined;
   const [tokens, setTokens] = useState<NormalizedCauldronToken[]>([]);
   const [pools, setPools] = useState<CauldronPool[]>([]);
   const [livePools, setLivePools] = useState<CauldronPool[]>([]);
@@ -1994,6 +1740,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   const [loading, setLoading] = useState(true);
   const [quoting, setQuoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submissionInProgress = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [quote, setQuote] = useState<QuoteState | null>(null);
   const [quoteNowMs, setQuoteNowMs] = useState(() => Date.now());
@@ -2050,6 +1797,20 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   const [walletAddresses, setWalletAddresses] = useState<
     Array<{ address: string; tokenAddress?: string }>
   >([]);
+  // Invalidate async work when the wallet, network, or authorized operation changes.
+  // A pending preflight may finish after navigation or a different review.
+  const reviewRevision = useRef(0);
+  const poolView = activeView === 'pool';
+  const checkReviewRevision = (revision: number) => {
+    if (
+      reviewRevision.current !== revision ||
+      sdk.wallet.getContext().walletId !== walletContext.walletId
+    ) {
+      throw new Error(
+        'The wallet or payment details changed. Review the transaction again.'
+      );
+    }
+  };
   const { contentClassName } = useSmoothResetTransition();
   const pendingWalletPoolPositionsRef = useRef<CauldronWalletPoolPosition[]>(
     []
@@ -2216,10 +1977,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   }, [merchantPaymentProposal]);
 
   useEffect(() => {
-    // A merchant proposal is carried in route state while the wallet context
-    // finishes loading. Do not let that asynchronous context update erase the
-    // fixed-output request before its proposal handler has applied it.
-    if (merchantProposalQrPayload) return;
+    // Re-decode a routed QR for the active network and build with this wallet's inputs.
+    merchantProposalLoadedPayloadRef.current = null;
 
     setSelectedTokenId('');
     setMerchantPaymentProposal(null);
@@ -2249,7 +2008,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     }
     merchantProposalLoadedPayloadRef.current = merchantProposalQrPayload;
     handleMerchantProposalScanComplete(merchantProposalQrPayload);
-  }, [handleMerchantProposalScanComplete, merchantProposalQrPayload]);
+  }, [
+    handleMerchantProposalScanComplete,
+    merchantProposalQrPayload,
+    walletContext.walletId,
+  ]);
 
   useEffect(() => {
     if (
@@ -2304,8 +2067,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     if (!createWithdrawPublicKeyHash) return null;
     return buildCauldronPoolV0LockingBytecode({
       withdrawPublicKeyHash: createWithdrawPublicKeyHash,
+      feeLevel: selectedFee,
     });
-  }, [createWithdrawPublicKeyHash]);
+  }, [createWithdrawPublicKeyHash, selectedFee]);
   const metadataCategories = useMemo(
     () =>
       Array.from(
@@ -2450,7 +2214,10 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         if (createPoolLockingBytecode && createWithdrawPublicKeyHash) {
           createdPoolParameterMap.set(
             binToHex(createPoolLockingBytecode).toLowerCase(),
-            createWithdrawPublicKeyHash
+            {
+              withdrawPublicKeyHash: createWithdrawPublicKeyHash,
+              feeLevel: selectedFee,
+            }
           );
         }
         const createdPoolTokenIds = [
@@ -2515,7 +2282,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         [
           ...userPools,
           ...walletCreatedPools,
-          ...persistedCreatedPoolPositions.map((position) => position.pool),
+          ...persistedCreatedPoolPositions
+            .filter((position) => position.pool.version !== 'guanaco-v1')
+            .map((position) => position.pool),
           ...nftCandidatePools.flat(),
         ].forEach((pool) => {
           poolMap.set(
@@ -2530,7 +2299,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
         const createdPositions = dedupeWalletPoolPositions([
           ...walletCreatedPools.map((pool) => poolToWalletPosition(pool)),
-          ...persistedCreatedPoolPositions,
+          ...persistedCreatedPoolPositions.filter(
+            (position) => position.pool.version !== 'guanaco-v1'
+          ),
         ]);
         const nextWalletPositions = dedupeWalletPoolPositions([
           ...liveUserPoolPositions,
@@ -2618,22 +2389,30 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               .filter((tokenId): tokenId is string => Boolean(tokenId))
           ),
         ];
-        const [tokenRows, walletTokenRows, indexerHealth] = await Promise.all([
-          apiClient.listCachedTokens({
-            limit: 500,
-            by: 'score',
-            order: 'desc',
-          }),
-          apiClient.listCachedTokensByIds(walletNftTokenIds),
-          apiClient.getIndexerHealth().catch(() => null),
-        ]);
+        const [tokenRows, walletTokenRows, guanacoPools, indexerHealth] =
+          await Promise.all([
+            apiClient
+              .listCachedTokens({
+                limit: 500,
+                by: 'score',
+                order: 'desc',
+              })
+              .catch(() => []),
+            apiClient.listCachedTokensByIds(walletNftTokenIds).catch(() => []),
+            apiClient.listGuanacoPools().catch(() => []),
+            apiClient.getIndexerHealth().catch(() => null),
+          ]);
 
         if (cancelled) return;
 
         const normalizedTokens = [...tokenRows, ...walletTokenRows]
           .map((row) => normalizeCauldronTokenRow(row))
           .filter((row): row is NormalizedCauldronToken => row !== null);
-        const mergedTokens = mergeTokenCatalog(normalizedTokens, []);
+        const mergedTokens = mergeTokenCatalog(
+          normalizedTokens,
+          guanacoPools,
+          true
+        );
 
         setTokens(mergedTokens);
         setApiStatus({
@@ -2656,10 +2435,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           setMessage(
             error instanceof Error
               ? error.message
-              : addonT(
-                  'module.errorLoadMarkets',
-                  'Failed to load Cauldron markets'
-                )
+              : addonT('module.errorLoadMarkets', 'Failed to load DEX markets')
           );
         }
       } finally {
@@ -2709,7 +2485,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           setMessage(
             error instanceof Error
               ? error.message
-              : addonT('module.errorLoadPools', 'Failed to load Cauldron pools')
+              : addonT('module.errorLoadPools', 'Failed to load DEX pools')
           );
         }
       }
@@ -2756,7 +2532,26 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     void (async () => {
       try {
         setSelectedTokenSpotPriceSats(null);
-        const payload = await apiClient.getCurrentPrice(selectedTokenId);
+        const marketPools = (
+          await apiClient.listGuanacoPools().catch(() => [])
+        ).filter(
+          (pool) =>
+            selectedFee !== undefined &&
+            pool.parameters.feeLevel === selectedFee &&
+            pool.output.tokenCategory === selectedTokenId
+        );
+        const tokens = marketPools.reduce(
+          (sum, pool) => sum + pool.output.tokenAmount,
+          0n
+        );
+        const sats = marketPools.reduce(
+          (sum, pool) => sum + pool.output.amountSatoshis,
+          0n
+        );
+        const payload =
+          tokens > 0n
+            ? { price: Number(sats) / Number(tokens) }
+            : await apiClient.getCurrentPrice(selectedTokenId);
         const price =
           typeof payload.price === 'number'
             ? payload.price
@@ -2778,7 +2573,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     return () => {
       cancelled = true;
     };
-  }, [apiClient, currentNetwork, direction, selectedTokenId]);
+  }, [apiClient, currentNetwork, direction, selectedTokenId, selectedFee]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2980,6 +2775,32 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     selectedPoolPresentation?.decimals ??
     selectedPoolToken?.decimals ??
     effectiveDecimals;
+  useLayoutEffect(() => {
+    setQuote(null);
+    setReviewOpen(false);
+    setPoolReview(null);
+    return () => {
+      reviewRevision.current += 1;
+    };
+  }, [
+    currentNetwork,
+    walletContext.walletId,
+    activeView,
+    selectedTokenId,
+    effectiveDecimals,
+    effectiveSymbol,
+    poolView && selectedPoolDecimals,
+    poolView && selectedPoolSymbol,
+    direction,
+    amount,
+    slippageBps,
+    merchantPaymentProposal,
+    merchantRecipientAddress,
+    poolView && selectedFee,
+    poolView && selectedWalletPoolId,
+    poolView && poolCreateBchAmount,
+    poolView && poolCreateTokenAmount,
+  ]);
   const selectedWalletPoolStats = useMemo(
     () => derivePoolHistoryStats(selectedWalletPoolHistory),
     [selectedWalletPoolHistory]
@@ -3001,7 +2822,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       : 'Review the payment, then slide to send.'
     : activeView === 'merchant'
       ? 'Choose what customers pay and how much to convert.'
-      : 'Swap BCH and CashTokens through Cauldron.';
+      : 'Swap BCH and CashTokens.';
   const merchantNetworkLabel = `${networkProfile(currentNetwork).label} proof of concept`;
   const merchantExpiryLabel = merchantPaymentProposal
     ? new Date(merchantPaymentProposal.expiresAt).toLocaleTimeString([], {
@@ -3096,7 +2917,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       selectedWalletPoolPosition?.pool.poolId ??
       null;
 
-    if (!selectedWalletPoolId || !selectedWalletPoolHistoryId) {
+    if (
+      !selectedWalletPoolId ||
+      !selectedWalletPoolHistoryId ||
+      selectedWalletPoolPosition?.pool.version === 'guanaco-v1'
+    ) {
+      setLoadingWalletPoolHistory(false);
       setSelectedWalletPoolHistory(null);
       setSelectedWalletPoolApy(null);
       return () => {
@@ -3272,8 +3098,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             : addonT(
                 'module.errorPreviewMarket',
                 activeView === 'merchant'
-                  ? 'Unable to preview this Cauldron merchant market right now.'
-                  : 'Unable to preview this Cauldron market right now.'
+                  ? 'Unable to preview this DEX merchant market right now.'
+                  : 'Unable to preview this DEX market right now.'
               ),
       };
     }
@@ -3338,13 +3164,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     selectedTokenSpotPriceSats,
   ]);
   const payBalanceCaption =
-    direction === 'bch_to_token'
-      ? 'Bitcoin Cash'
-      : selectedMetadata?.name || selectedToken?.name || 'Cauldron token';
+    direction === 'bch_to_token' ? 'Bitcoin Cash' : effectiveName;
   const receiveBalanceCaption =
-    direction === 'bch_to_token'
-      ? selectedMetadata?.name || selectedToken?.name || 'Cauldron token'
-      : 'Bitcoin Cash';
+    direction === 'bch_to_token' ? effectiveName : 'Bitcoin Cash';
   const totalLpFee = useMemo(
     () =>
       quote
@@ -3371,9 +3193,13 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         (totalSupply * 10n ** BigInt(effectiveDecimals)) / totalDemand;
       return `1 ${effectiveSymbol} = ${formatCompactBchAmount(unitPrice)}`;
     }
-    const unitPrice =
-      (totalDemand * 10n ** BigInt(effectiveDecimals)) / totalSupply;
-    return `1 BCH = ${formatTokenAmount(unitPrice, effectiveDecimals)} ${effectiveSymbol}`;
+    const rateDecimals = Math.max(8, effectiveDecimals);
+    const tokensPerBch =
+      (totalSupply *
+        100_000_000n *
+        10n ** BigInt(rateDecimals - effectiveDecimals)) /
+      totalDemand;
+    return `1 BCH = ${formatTokenAmount(tokensPerBch, rateDecimals)} ${effectiveSymbol}`;
   }, [
     direction,
     effectiveDecimals,
@@ -3784,6 +3610,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   ]);
 
   const handleQuote = async (): Promise<boolean> => {
+    const revision = reviewRevision.current;
     try {
       setQuoting(true);
       setMessage(null);
@@ -3802,9 +3629,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       }
 
       if (!selectedTokenId) {
-        throw new Error(
-          addonT('module.pickToken', 'Pick a Cauldron token first.')
-        );
+        throw new Error(addonT('module.pickToken', 'Pick a DEX token first.'));
       }
       if (!parsedAmount || parsedAmount <= 0n) {
         throw new Error(
@@ -3827,38 +3652,6 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       if (activeView !== 'merchant') {
         assertSwapAmountWithinBalance(parsedAmount);
       }
-      if (!merchantPaymentProposal && tokenPools.length === 0) {
-        throw new Error(
-          addonT(
-            'module.noActivePools',
-            'No active Cauldron pools were found for this token.'
-          )
-        );
-      }
-      if (
-        !merchantPaymentProposal &&
-        activeView !== 'merchant' &&
-        minExecutableRouteInput > 0n &&
-        parsedAmount < minExecutableRouteInput
-      ) {
-        throw new Error(
-          addonT(
-            'module.minimumRouteAmount',
-            'That amount is below the current minimum routable market size. The market currently needs at least {amount} to build an executable route.',
-            {
-              amount:
-                direction === 'bch_to_token'
-                  ? formatCompactBchAmount(minExecutableRouteInput)
-                  : formatTokenDisplayAmount(
-                      minExecutableRouteInput,
-                      effectiveDecimals,
-                      effectiveSymbol
-                    ),
-            }
-          )
-        );
-      }
-
       let confirmedPools: CauldronPool[] = [];
       let missingVisiblePoolCount = 0;
       let previewUsedCachedPools = false;
@@ -3872,10 +3665,29 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         merchantProposalTrades = merchantPaymentProposal.route.trades;
         confirmedPools = merchantProposalTrades.map((trade) => trade.pool);
       } else {
+        const markets = await fetchNormalizedCauldronPools(
+          currentNetwork,
+          apiClient,
+          selectedTokenId
+        ).catch((error) => {
+          if (
+            !livePools.some(
+              (pool) => pool.output.tokenCategory === selectedTokenId
+            )
+          )
+            throw error;
+          return [];
+        });
+        const visiblePools = dedupePoolsBySelectionId([
+          ...markets,
+          ...livePools,
+        ]).filter((pool) => pool.output.tokenCategory === selectedTokenId);
+        if (visiblePools.length === 0)
+          throw new Error('No active pools were found for this token.');
         try {
           const resolved = await fetchVisiblePoolsFromChain({
             sdk,
-            visiblePools: tokenPools,
+            visiblePools,
             forceRefresh: true,
           });
           confirmedPools = resolved.confirmedPools;
@@ -3883,7 +3695,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         } catch (error) {
           const message = error instanceof Error ? error.message : '';
           if (message.toLowerCase().includes('rate limit')) {
-            confirmedPools = tokenPools;
+            confirmedPools = visiblePools;
             previewUsedCachedPools = true;
           } else {
             throw error;
@@ -3891,9 +3703,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         }
       }
       if (confirmedPools.length === 0 && !merchantPaymentProposal) {
-        previewUsedCachedPools = true;
-        confirmedPools = tokenPools;
-        missingVisiblePoolCount = tokenPools.length;
+        throw new Error(
+          'No current pool outpoints could be confirmed. Refresh the quote and try again.'
+        );
       }
 
       const marketLiquidity = analyzeCauldronMarketLiquidity(
@@ -3937,11 +3749,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           missingVisiblePoolCount > 0
             ? addonT(
                 'module.marketChanged',
-                'The visible Cauldron market changed on chain before this quote could be built. Refresh and try again.'
+                'The visible DEX market changed on chain before this quote could be built. Refresh and try again.'
               )
             : addonT(
                 'module.noQuoteAvailable',
-                'No Cauldron quote is currently available for that amount.'
+                'No swap quote is currently available for that amount.'
               )
         );
       }
@@ -3961,7 +3773,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         throw new Error(
           addonT(
             'module.noExecutableRoute',
-            'Cauldron could not build a route with any executable pools for this direction. Refresh and try again.'
+            'DEX could not build a route with any executable pools for this direction. Refresh and try again.'
           )
         );
       }
@@ -4006,15 +3818,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             ? merchantTerms.incomingAmountAtomic
             : undefined,
         merchantPaymentTerms: merchantTerms ?? undefined,
-        requireAdditionalBchUtxo:
-          merchantTerms?.incomingAsset === 'token' &&
-          merchantTerms.merchantBchAmountSatoshis > 0n,
         userPrompt:
           activeView === 'merchant'
             ? `Merchant payment ${formatTokenAmount(planned.summary.demand, effectiveDecimals)} ${effectiveSymbol}`
             : direction === 'bch_to_token'
-              ? `Cauldron swap ${formatBchAmount(planned.summary.supply)} BCH -> ${effectiveSymbol}`
-              : `Cauldron swap ${formatTokenAmount(planned.summary.supply, effectiveDecimals)} ${effectiveSymbol} -> BCH`,
+              ? `DEX swap ${formatBchAmount(planned.summary.supply)} BCH -> ${effectiveSymbol}`
+              : `DEX swap ${formatTokenAmount(planned.summary.supply, effectiveDecimals)} ${effectiveSymbol} -> BCH`,
       });
 
       const slippage = BigInt(slippageBps || '0');
@@ -4051,7 +3860,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
       }
       const feeBps = estimateBps(
-        built.estimatedFeeSatoshis,
+        getTradeNetworkFee(built),
         direction === 'bch_to_token'
           ? planned.summary.supply
           : planned.summary.demand
@@ -4198,11 +4007,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
       }
 
+      checkReviewRevision(revision);
       setQuote({
         trades: aggregatedTrades,
         totalSupply: planned.summary.supply,
         totalDemand: planned.summary.demand,
-        estimatedFeeSatoshis: built.estimatedFeeSatoshis,
+        estimatedFeeSatoshis: getTradeNetworkFee(built),
         minReceive:
           activeView === 'merchant'
             ? planned.summary.demand
@@ -4223,8 +4033,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         error,
         'module.unableToQuote',
         activeView === 'merchant'
-          ? 'Unable to quote Cauldron merchant payment'
-          : 'Unable to quote Cauldron swap'
+          ? 'Unable to quote DEX merchant payment'
+          : 'Unable to quote DEX swap'
       );
       const classification = classifyCauldronQuoteFailure(baseMessage);
       if (classification.kind === 'no-route' && selectedTokenId) {
@@ -4283,6 +4093,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   };
 
   const handleSwap = async () => {
+    const revision = reviewRevision.current;
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
     let merchantBroadcastStartedForAttempt = false;
 
     try {
@@ -4328,7 +4141,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           ? await resolveMerchantProposalTrades(sdk, merchantPaymentProposal)
           : []
         : null;
-      let currentQuotedPools = merchantProposalTrades
+      const currentQuotedPools = merchantProposalTrades
         ? merchantProposalTrades.map((trade) => trade.pool)
         : (
             await fetchCurrentLiquidityPoolsFromChain({
@@ -4338,20 +4151,10 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             })
           ).currentPools;
       if (!merchantProposalTrades && currentQuotedPools.length === 0) {
-        // ChainGraph can briefly return an empty exact-locking-bytecode result
-        // while its index catches up. Merchant requests already use this
-        // chain-derived live snapshot fallback; regular swaps must do the
-        // same instead of treating an indexer gap as spent liquidity.
-        currentQuotedPools = await fetchCurrentCauldronPools({
-          network: currentNetwork,
-          tokenId: selectedTokenId,
-        });
-      }
-      if (!merchantProposalTrades && currentQuotedPools.length === 0) {
         throw new Error(
           addonT(
             'module.quoteExpiredChanged',
-            'Cauldron quote expired because the reviewed liquidity is no longer available. Get a fresh quote before submitting.'
+            'DEX quote expired because the reviewed liquidity is no longer available. Get a fresh quote before submitting.'
           )
         );
       }
@@ -4382,7 +4185,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         throw new Error(
           addonT(
             'module.quoteExpiredState',
-            'Cauldron quote expired against the latest confirmed pool state. Refresh the quote and try again.'
+            'DEX quote expired against the latest confirmed pool state. Refresh the quote and try again.'
           )
         );
       }
@@ -4395,6 +4198,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           `The proposal route exceeds its BCH limit of ${formatCompactBchAmount(merchantPaymentProposal.maxBchSats)}.`
         );
       }
+      if (refreshedPlan.summary.supply > quote.totalSupply) {
+        throw new Error(
+          'The route now requires more input. Review a fresh quote before continuing.'
+        );
+      }
       const aggregatedTrades = aggregatePoolTrades(refreshedPlan.trades);
       const directMerchantPayment =
         Boolean(merchantPaymentProposal) && aggregatedTrades.length === 0;
@@ -4402,8 +4210,16 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         throw new Error(
           addonT(
             'module.routeRefreshFailed',
-            'Cauldron could not refresh this route with any executable pools for this direction.'
+            'DEX could not refresh this route with any executable pools for this direction.'
           )
+        );
+      }
+      if (
+        routeProtocolCharge(aggregatedTrades) >
+        routeProtocolCharge(quote.trades)
+      ) {
+        throw new Error(
+          'The protocol fee increased. Refresh the quote before continuing.'
         );
       }
       if (refreshedPlan.summary.demand < quote.minReceive) {
@@ -4456,13 +4272,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             ? merchantTerms.incomingAmountAtomic
             : undefined,
         merchantPaymentTerms: merchantTerms ?? undefined,
-        requireAdditionalBchUtxo: merchantTerms?.incomingAsset === 'token',
         userPrompt:
           activeView === 'merchant'
             ? `Merchant payment ${formatTokenAmount(refreshedPlan.summary.demand, effectiveDecimals)} ${effectiveSymbol}`
             : direction === 'bch_to_token'
-              ? `Cauldron swap ${formatBchAmount(refreshedPlan.summary.supply)} BCH -> ${effectiveSymbol}`
-              : `Cauldron swap ${formatTokenAmount(refreshedPlan.summary.supply, effectiveDecimals)} ${effectiveSymbol} -> BCH`,
+              ? `DEX swap ${formatBchAmount(refreshedPlan.summary.supply)} BCH -> ${effectiveSymbol}`
+              : `DEX swap ${formatTokenAmount(refreshedPlan.summary.supply, effectiveDecimals)} ${effectiveSymbol} -> BCH`,
       });
 
       if (
@@ -4486,6 +4301,26 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
         return;
       }
+      checkReviewRevision(revision);
+      if (
+        merchantPaymentProposal &&
+        merchantPaymentProposal.expiresAt <= Date.now()
+      ) {
+        throw new Error('This merchant transaction proposal has expired.');
+      }
+      if (getTradeNetworkFee(built) > quote.estimatedFeeSatoshis) {
+        throw new Error(
+          'The network fee increased. Refresh the quote before continuing.'
+        );
+      }
+      if (merchantPaymentProposal) {
+        const debit = getMerchantWalletBchDebit(built);
+        if (debit > getMerchantWalletBchDebit(quote.built)) {
+          throw new Error(
+            'The BCH cost increased. Refresh the payment quote before continuing.'
+          );
+        }
+      }
 
       if (merchantPaymentProposal) {
         showBroadcastNotice(
@@ -4503,7 +4338,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               walletContext.walletId,
               built,
               {
-                sourceLabel: 'Cauldron Merchant Pay',
+                sourceLabel: 'Merchant Pay',
                 recipientSummary: effectiveName || selectedTokenId,
                 amountSummary:
                   direction === 'bch_to_token'
@@ -4516,7 +4351,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               walletContext.walletId,
               built,
               {
-                sourceLabel: 'Cauldron Swap',
+                sourceLabel: 'DEX Swap',
                 recipientSummary: effectiveName || selectedTokenId,
                 amountSummary:
                   direction === 'bch_to_token'
@@ -4529,6 +4364,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         throw new Error(result.errorMessage);
       }
 
+      if (!merchantPaymentProposal) resetCauldronViewState();
       showBroadcastNotice(
         result.broadcastState === 'submitted'
           ? activeView === 'merchant'
@@ -4578,14 +4414,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                 : { txid: maskSensitiveValue(result.txid) }
             )
       );
-      if (merchantPaymentProposal) {
-        // Keep the payment result and proposal visible so the buyer can copy
-        // the txid and verify the merchant output. State refresh is advisory.
-        void refreshCauldronState().catch(() => undefined);
-      } else {
-        await refreshCauldronState();
-        resetCauldronViewState();
-      }
+      // A refresh failure cannot change the outcome of a submitted transaction.
+      void refreshCauldronState().catch(() => undefined);
     } catch (error) {
       const merchantRouteUnavailable =
         Boolean(merchantPaymentProposal) && !merchantBroadcastStartedForAttempt;
@@ -4593,8 +4423,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         error,
         'module.cauldronSwapFailed',
         activeView === 'merchant'
-          ? 'Cauldron merchant payment failed'
-          : 'Cauldron swap failed'
+          ? 'DEX merchant payment failed'
+          : 'DEX swap failed'
       );
       showBroadcastNotice(
         merchantRouteUnavailable
@@ -4616,6 +4446,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           : failureMessage
       );
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   };
@@ -4840,7 +4671,10 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       if (createPoolLockingBytecode && createWithdrawPublicKeyHash) {
         createdPoolParameterMap.set(
           binToHex(createPoolLockingBytecode).toLowerCase(),
-          createWithdrawPublicKeyHash
+          {
+            withdrawPublicKeyHash: createWithdrawPublicKeyHash,
+            feeLevel: selectedFee,
+          }
         );
       }
       const walletTokenIds = [
@@ -4909,7 +4743,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       );
       const createdPositions = dedupeWalletPoolPositions([
         ...walletCreatedPools.map((pool) => poolToWalletPosition(pool)),
-        ...persistedCreatedPoolPositions,
+        ...persistedCreatedPoolPositions.filter(
+          (position) => position.pool.version !== 'guanaco-v1'
+        ),
       ]);
       const nextWalletPoolPositions = dedupeWalletPoolPositions([
         ...liveUserPoolPositions,
@@ -4956,6 +4792,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
   };
 
   const handleCreatePool = async () => {
+    const revision = reviewRevision.current;
     try {
       setMessage(null);
 
@@ -4963,7 +4800,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         throw new Error(
           addonT(
             'module.pickTokenCreate',
-            'Pick a Cauldron token before creating a pool.'
+            'Pick a DEX token before creating a pool.'
           )
         );
       }
@@ -5004,6 +4841,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       const walletUtxos = await sdk.utxos.listForWallet();
       const mergedWalletUtxos = mergeWalletUtxoLists(walletUtxos);
       const built = await buildPoolDepositWithFunding({
+        feeLevel: selectedFee,
         walletId: walletContext.walletId,
         allUtxos: mergedWalletUtxos,
         tokenCategoryHex: selectedTokenId,
@@ -5013,8 +4851,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         changeAddress,
         withdrawPublicKeyHash: derivePublicKeyHash(ownerAddress),
         feeRate,
-        userPrompt: `Create Cauldron pool ${formatBchAmount(parsedPoolCreateBchAmount)} BCH + ${formatTokenAmount(parsedPoolCreateTokenAmount, effectiveDecimals)} ${effectiveSymbol}`,
+        userPrompt: `Create ${selectedFee === undefined ? 'Cauldron' : 'Guanaco'} pool ${formatBchAmount(parsedPoolCreateBchAmount)} BCH + ${formatTokenAmount(parsedPoolCreateTokenAmount, effectiveDecimals)} ${effectiveSymbol}`,
       });
+      checkReviewRevision(revision);
       setPoolReview({
         kind: 'create',
         built,
@@ -5028,14 +4867,16 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         localizeCauldronErrorMessage(
           error,
           'module.unableCreatePool',
-          'Unable to create Cauldron pool'
+          'Unable to create DEX pool'
         )
       );
     }
   };
 
-  const handlePrepareWithdrawPool = async () => {
-    if (submitting) return;
+  const handleWithdrawPool = async () => {
+    const revision = reviewRevision.current;
+    if (submissionInProgress.current) return;
+    submissionInProgress.current = true;
     setSubmitting(true);
     try {
       setMessage(null);
@@ -5051,12 +4892,22 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           currentNetwork
         )),
       ]);
+      const [currentPool] = (
+        await fetchCurrentQuotedPoolsFromChain({
+          sdk,
+          quotedPools: [selectedWalletPoolPosition.pool],
+          forceRefresh: true,
+        })
+      ).resolvedPools;
+      if (!currentPool) {
+        throw new Error(
+          'This pool has changed. Refresh your positions before withdrawing.'
+        );
+      }
       const ownerAddress = resolvePoolWithdrawalOwnerAddress({
         addresses,
-        poolOwnerAddress: selectedWalletPoolPosition.ownerAddress,
-        withdrawPublicKeyHash: resolveCauldronPoolWithdrawPublicKeyHash(
-          selectedWalletPoolPosition.pool
-        ),
+        withdrawPublicKeyHash:
+          resolveCauldronPoolWithdrawPublicKeyHash(currentPool),
       });
       if (!ownerAddress) {
         throw new Error(
@@ -5074,34 +4925,34 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       const built = await buildPoolWithdrawWithFunding({
         walletId: walletContext.walletId,
         allUtxos: mergedWalletUtxos,
-        pool: selectedWalletPoolPosition.pool,
+        pool: currentPool,
         ownerAddress,
         recipientAddress,
         feeRate,
-        userPrompt: `Withdraw Cauldron pool ${selectedPoolName}`,
+        userPrompt: `Withdraw liquidity from pool ${selectedPoolName}`,
       });
 
-      setPoolReview({
-        kind: 'withdraw',
-        built,
-        pool: selectedWalletPoolPosition.pool,
-      });
+      checkReviewRevision(revision);
+      setPoolReview({ kind: 'withdraw', built, pool: currentPool });
       setPoolReviewChanged(false);
     } catch (error) {
       setMessage(
         localizeCauldronErrorMessage(
           error,
           'module.unableWithdrawPool',
-          'Unable to withdraw Cauldron pool'
+          'Unable to withdraw DEX pool'
         )
       );
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   };
 
   const handleConfirmPoolReview = async () => {
-    if (!poolReview) return;
+    const revision = reviewRevision.current;
+    if (!poolReview || submissionInProgress.current) return;
+    submissionInProgress.current = true;
 
     try {
       setSubmitting(true);
@@ -5147,10 +4998,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         assertWalletInputsStillAvailable(
           mergedWalletUtxos,
           poolReview.built.walletInputs.map((input) => input.utxo),
-          addonT('module.poolCreationOperation', 'Cauldron pool creation'),
+          addonT('module.poolCreationOperation', 'DEX pool creation'),
           addonT
         );
         const rebuilt = await buildPoolDepositWithFunding({
+          feeLevel: poolReview.built.feeLevel,
           walletId: walletContext.walletId,
           allUtxos: mergedWalletUtxos,
           tokenCategoryHex: poolTokenCategory,
@@ -5162,9 +5014,17 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           feeRate,
           userPrompt:
             poolReview.built.signRequest.transaction.userPrompt ??
-            `Create Cauldron pool ${formatBchAmount(poolReview.bchAmount)} BCH + ${formatTokenAmount(poolReview.tokenAmount, effectiveDecimals)} ${effectiveSymbol}`,
+            `Create DEX pool ${formatBchAmount(poolReview.bchAmount)} BCH + ${formatTokenAmount(poolReview.tokenAmount, effectiveDecimals)} ${effectiveSymbol}`,
         });
 
+        checkReviewRevision(revision);
+        if (
+          getTradeNetworkFee(rebuilt) > getTradeNetworkFee(poolReview.built)
+        ) {
+          throw new Error(
+            'The network fee increased. Review the pool transaction again.'
+          );
+        }
         if (!matchesReviewedPoolTransaction(poolReview.built, rebuilt)) {
           setPoolReview({ ...poolReview, built: rebuilt, ownerAddress });
           setPoolReviewChanged(true);
@@ -5185,7 +5045,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           walletContext.walletId,
           rebuilt,
           {
-            sourceLabel: 'Cauldron Pool',
+            sourceLabel: 'DEX Pool',
             recipientSummary: effectiveName || poolTokenCategory,
             amountSummary: `${formatBchAmount(poolReview.bchAmount)} BCH + ${formatTokenAmount(poolReview.tokenAmount, effectiveDecimals)} ${effectiveSymbol}`,
             userPrompt: rebuilt.signRequest.transaction.userPrompt ?? null,
@@ -5196,7 +5056,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         }
 
         const createdPool: CauldronPool = {
-          version: CAULDRON_V0_VERSION,
+          version:
+            rebuilt.feeLevel === undefined ? CAULDRON_V0_VERSION : 'guanaco-v1',
           txHash: result.txid,
           outputIndex: 0,
           ownerAddress,
@@ -5204,6 +5065,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           poolId: null,
           parameters: {
             withdrawPublicKeyHash: rebuilt.withdrawPublicKeyHash,
+            feeLevel: rebuilt.feeLevel,
           },
           output: {
             amountSatoshis: poolReview.bchAmount,
@@ -5313,7 +5175,6 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       ]);
       const ownerAddress = resolvePoolWithdrawalOwnerAddress({
         addresses,
-        poolOwnerAddress: poolReview.pool.ownerAddress,
         withdrawPublicKeyHash: resolveCauldronPoolWithdrawPublicKeyHash(
           poolReview.pool
         ),
@@ -5327,10 +5188,21 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
       }
 
-      const currentPool = resolveCurrentPoolForReview(
-        poolReview.pool,
-        displayedWalletPoolPositions
-      );
+      const [currentPool] = (
+        await fetchCurrentQuotedPoolsFromChain({
+          sdk,
+          quotedPools: [poolReview.pool],
+          forceRefresh: true,
+        })
+      ).resolvedPools;
+      if (
+        !currentPool ||
+        currentPool.output.tokenAmount !== poolReview.pool.output.tokenAmount ||
+        currentPool.output.amountSatoshis !==
+          poolReview.pool.output.amountSatoshis
+      ) {
+        throw new Error('This pool changed. Review the withdrawal again.');
+      }
       const recipientAddress =
         addresses[0]?.tokenAddress || addresses[0]?.address || ownerAddress;
       const walletUtxos = await sdk.utxos.listForWallet();
@@ -5338,7 +5210,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       assertWalletInputsStillAvailable(
         mergedWalletUtxos,
         [poolReview.built.ownerInput.utxo],
-        addonT('module.poolWithdrawalOperation', 'Cauldron pool withdrawal'),
+        addonT('module.poolWithdrawalOperation', 'DEX pool withdrawal'),
         addonT
       );
       const rebuilt = await buildPoolWithdrawWithFunding({
@@ -5350,9 +5222,15 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         feeRate,
         userPrompt:
           poolReview.built.signRequest.transaction.userPrompt ??
-          `Withdraw Cauldron pool ${selectedPoolName}`,
+          `Withdraw liquidity from pool ${selectedPoolName}`,
       });
 
+      checkReviewRevision(revision);
+      if (getTradeNetworkFee(rebuilt) > getTradeNetworkFee(poolReview.built)) {
+        throw new Error(
+          'The network fee increased. Review the pool transaction again.'
+        );
+      }
       if (!matchesReviewedPoolTransaction(poolReview.built, rebuilt)) {
         setPoolReview({ kind: 'withdraw', built: rebuilt, pool: currentPool });
         setPoolReviewChanged(true);
@@ -5373,7 +5251,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         walletContext.walletId,
         rebuilt,
         {
-          sourceLabel: 'Cauldron Pool Withdraw',
+          sourceLabel: 'DEX Pool Withdraw',
           recipientSummary: selectedPoolName,
           amountSummary: `${formatCompactBchAmount(currentPool.output.amountSatoshis)} + ${formatTokenDisplayAmount(currentPool.output.tokenAmount, selectedPoolDecimals, selectedPoolSymbol)}`,
           userPrompt: rebuilt.signRequest.transaction.userPrompt ?? null,
@@ -5409,6 +5287,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
       setSelectedWalletPoolHistory(null);
       setSelectedWalletPoolApy(null);
 
+      resetCauldronViewState(nextSuppressedWalletPoolIds);
       showBroadcastNotice(
         result.broadcastState === 'submitted'
           ? addonT(
@@ -5444,8 +5323,9 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           }
         )
       );
-      await refreshCauldronState(nextSuppressedWalletPoolIds);
-      resetCauldronViewState(nextSuppressedWalletPoolIds);
+      void refreshCauldronState(nextSuppressedWalletPoolIds).catch(
+        () => undefined
+      );
     } catch (error) {
       showBroadcastNotice(
         addonT('module.poolBroadcastFailed', 'Pool broadcast failed'),
@@ -5460,10 +5340,11 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         localizeCauldronErrorMessage(
           error,
           'module.unableSubmitPool',
-          'Unable to submit Cauldron pool transaction'
+          'Unable to submit DEX pool transaction'
         )
       );
     } finally {
+      submissionInProgress.current = false;
       setSubmitting(false);
     }
   };
@@ -5490,13 +5371,23 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           </>
         ) : (
           <>
-            <PageHeader title={app.name} compact />
-            <div className="-mt-2 flex justify-center">
+            <div className="flex items-center justify-center gap-3 font-semibold">
+              {currentNetwork === 'mainnet' && (
+                <>
+                  <img
+                    src="/assets/images/guanaco.png"
+                    alt=""
+                    className="h-7 w-7"
+                  />
+                  Guanaco<span>·</span>
+                </>
+              )}
               <img
-                src="/assets/images/cauldron-header-logo.png"
-                alt="Cauldron"
-                className="h-auto w-full max-w-[220px] object-contain"
+                src="/assets/images/cauldron.png"
+                alt=""
+                className="h-7 w-7"
               />
+              Cauldron
             </div>
           </>
         )}
@@ -5786,6 +5677,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                   </div>
                   {quote ? (
                     <div className="mt-2.5 space-y-1.5 border-t border-[var(--wallet-border)] pt-2.5 text-sm">
+                      <DexSplit trades={quote.trades} />
                       <div className="flex items-center justify-between gap-3">
                         <span className="wallet-muted">Network fee</span>
                         <span className="wallet-text-strong">
@@ -6027,14 +5919,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                                 type="button"
                                 onClick={() => {
                                   setAmount(
-                                    direction === 'bch_to_token'
-                                      ? formatCompactBchAmount(
-                                          currentSwapMaxInput
-                                        )
-                                      : formatTokenAmount(
-                                          currentSwapMaxInput,
-                                          effectiveDecimals
-                                        )
+                                    formatTokenAmount(
+                                      currentSwapMaxInput,
+                                      direction === 'bch_to_token'
+                                        ? 8
+                                        : effectiveDecimals
+                                    )
                                   );
                                   setQuote(null);
                                 }}
@@ -6074,38 +5964,12 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                                     direction === 'bch_to_token'
                                       ? 8
                                       : effectiveDecimals;
-                                  const sanitizedAmount = sanitizeDecimalInput(
+                                  const nextAmount = sanitizeDecimalInput(
                                     event.target.value,
                                     decimals,
                                     currentSwapMaxInput,
-                                    direction === 'bch_to_token'
-                                      ? formatCompactBchAmount
-                                      : formatTokenAmount
+                                    formatTokenAmount
                                   );
-                                  const parsedNextAmount = parseDecimalToAtomic(
-                                    sanitizedAmount,
-                                    decimals
-                                  );
-                                  let nextAmount = sanitizedAmount;
-                                  if (parsedNextAmount != null) {
-                                    if (
-                                      minExecutableRouteInput > 0n &&
-                                      parsedNextAmount < minExecutableRouteInput
-                                    ) {
-                                      nextAmount = formatTokenAmount(
-                                        minExecutableRouteInput,
-                                        decimals
-                                      );
-                                    } else if (
-                                      currentSwapMaxInput > 0n &&
-                                      parsedNextAmount > currentSwapMaxInput
-                                    ) {
-                                      nextAmount = formatTokenAmount(
-                                        currentSwapMaxInput,
-                                        decimals
-                                      );
-                                    }
-                                  }
                                   if (nextAmount !== event.target.value) {
                                     setMessage('Adjusted to fit range.');
                                   }
@@ -6350,6 +6214,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                   </div>
                 </div>
 
+                <DexSplit trades={quote?.trades ?? previewPlan?.trades ?? []} />
                 {quoteSafetyBanner ? (
                   <div className="wallet-warning-panel rounded-2xl px-4 py-3 text-sm shadow-lg">
                     <div className="text-xs font-semibold uppercase tracking-[0.18em] wallet-text-strong">
@@ -6382,6 +6247,69 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             )
           ) : (
             <div className="space-y-4 pb-3">
+              {currentNetwork === 'mainnet' && (
+                <div className="wallet-card space-y-3 p-4">
+                  <fieldset className="min-w-0">
+                    <legend className="mb-2 text-xs font-semibold tracking-wide wallet-muted">
+                      DEX
+                    </legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['guanaco', 'cauldron'] as const).map((dex) => (
+                        <label
+                          key={dex}
+                          className="wallet-customize-toggle relative justify-center"
+                          data-active={poolDex === dex}
+                          style={{ minHeight: 44 }}
+                        >
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="pool-dex"
+                            value={dex}
+                            checked={poolDex === dex}
+                            onChange={() => setPoolDex(dex)}
+                          />
+                          <img
+                            src={`/assets/images/${dex}.png`}
+                            alt=""
+                            className="h-5 w-5 object-contain"
+                          />
+                          {dex === 'guanaco' ? 'Guanaco' : 'Cauldron'}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {poolDex === 'guanaco' ? (
+                    <label className="flex items-center justify-between gap-3 border-t wallet-keyline pt-3">
+                      <span className="text-sm font-medium wallet-text-strong">
+                        {addonT('module.poolFeeTier', 'Pool fee')}
+                      </span>
+                      <select
+                        value={feeLevel}
+                        onChange={(event) =>
+                          setFeeLevel(Number(event.target.value))
+                        }
+                        className="wallet-phrase-length-select min-h-11 min-w-24 cursor-pointer rounded-lg border px-3 text-sm font-semibold tabular-nums"
+                      >
+                        {[0, 1, 4, 5, 2, 6, 3].map((level) => (
+                          <option key={level} value={level}>
+                            {Number(guanacoBps[level]) / 100}%
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 border-t wallet-keyline pt-3">
+                      <span className="text-sm font-medium wallet-text-strong">
+                        {addonT('module.poolFeeTier', 'Pool fee')}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums wallet-text-strong">
+                        {addonT('module.cauldronFixedFee', '0.3% (fixed)')}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="wallet-card p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -6445,7 +6373,8 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                           const nextAmount = sanitizeDecimalInput(
                             event.target.value,
                             8,
-                            poolBchMaxInputSats
+                            poolBchMaxInputSats,
+                            formatTokenAmount
                           );
                           if (nextAmount !== event.target.value) {
                             setMessage(
@@ -6601,82 +6530,117 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                             : 'none',
                       }}
                     >
-                      {displayedWalletPoolPositions.map((position) => {
-                        const poolMetadata =
-                          sharedMetadata[position.pool.output.tokenCategory];
-                        const poolToken =
-                          tokenById.get(position.pool.output.tokenCategory) ??
-                          null;
-                        const poolTokenSymbol =
-                          poolMetadata?.symbol ??
-                          poolToken?.symbol ??
-                          shortTokenId(position.pool.output.tokenCategory);
-                        const poolTokenName =
-                          poolMetadata?.name ??
-                          poolToken?.name ??
-                          `Token ${shortTokenId(position.pool.output.tokenCategory)}`;
-                        const poolTokenDecimals =
-                          poolMetadata?.decimals ?? poolToken?.decimals ?? 0;
-                        return (
-                          <button
-                            key={
-                              position.pool.poolId ??
-                              `${position.pool.txHash}:${position.pool.outputIndex}`
+                      {displayedWalletPoolPositions
+                        .slice()
+                        .sort(
+                          (a, b) =>
+                            Number(b.pool.version === 'guanaco-v1') -
+                            Number(a.pool.version === 'guanaco-v1')
+                        )
+                        .map((position) => {
+                          const poolMetadata =
+                            sharedMetadata[position.pool.output.tokenCategory];
+                          const poolToken =
+                            tokenById.get(position.pool.output.tokenCategory) ??
+                            null;
+                          const identity = resolveTokenPresentation(
+                            position.pool.output.tokenCategory,
+                            poolMetadata,
+                            poolToken && {
+                              ...poolToken,
+                              iconUri: poolToken.imageUrl,
                             }
-                            type="button"
-                            onClick={() => {
-                              setSelectedWalletPoolId(
-                                getPoolSelectionId(position.pool)
-                              );
-                            }}
-                            className="w-full rounded-2xl border px-3 py-2.5 text-left transition"
-                            style={
-                              selectedWalletPoolPosition &&
-                              getPoolSelectionId(
-                                selectedWalletPoolPosition.pool
-                              ) === getPoolSelectionId(position.pool)
-                                ? {
-                                    borderColor: 'var(--wallet-accent)',
-                                    backgroundColor:
-                                      'var(--wallet-selectable-active-bg)',
-                                  }
-                                : {
-                                    borderColor: 'var(--wallet-border)',
-                                    backgroundColor:
-                                      'color-mix(in oklab, var(--wallet-card-bg) 74%, transparent)',
-                                  }
-                            }
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <div className="text-sm font-semibold wallet-text-strong">
-                                  {poolTokenName}
-                                </div>
+                          );
+                          const symbol =
+                            identity.symbol || identity.shortCategory;
+                          return (
+                            <button
+                              key={
+                                position.pool.poolId ??
+                                `${position.pool.txHash}:${position.pool.outputIndex}`
+                              }
+                              type="button"
+                              onClick={() => {
+                                setSelectedWalletPoolId(
+                                  getPoolSelectionId(position.pool)
+                                );
+                              }}
+                              className="w-full rounded-2xl border px-3 py-2.5 text-left transition"
+                              style={
+                                selectedWalletPoolPosition &&
+                                getPoolSelectionId(
+                                  selectedWalletPoolPosition.pool
+                                ) === getPoolSelectionId(position.pool)
+                                  ? {
+                                      borderColor: 'var(--wallet-accent)',
+                                      backgroundColor:
+                                        'var(--wallet-selectable-active-bg)',
+                                    }
+                                  : {
+                                      borderColor: 'var(--wallet-border)',
+                                      backgroundColor:
+                                        'color-mix(in oklab, var(--wallet-card-bg) 74%, transparent)',
+                                    }
+                              }
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="min-w-0 break-all text-base font-semibold wallet-text-strong">
+                                  BCH / {symbol}
+                                </span>
+                                <span className="wallet-surface-strong rounded-full px-2.5 py-1 text-xs font-medium">
+                                  {poolDexLabel(
+                                    position.pool.parameters.feeLevel
+                                  )}
+                                </span>
                               </div>
-                              <div className="wallet-surface-strong rounded-full px-3 py-1 text-xs font-semibold wallet-text-strong">
-                                {poolTokenSymbol}
+                              <div className="mt-3 divide-y divide-[var(--wallet-border)] border-t border-[var(--wallet-border)]">
+                                {[
+                                  {
+                                    name: 'Bitcoin Cash',
+                                    icon: bchLogo,
+                                    symbol: 'BCH',
+                                    amount: formatTokenAmount(
+                                      position.pool.output.amountSatoshis,
+                                      8
+                                    ),
+                                  },
+                                  {
+                                    name: identity.primaryLabel,
+                                    icon: identity.iconUri,
+                                    symbol,
+                                    amount: formatTokenAmount(
+                                      position.pool.output.tokenAmount,
+                                      identity.decimals
+                                    ),
+                                  },
+                                ].map((asset, index) => (
+                                  <div
+                                    key={index}
+                                    className="flex min-w-0 items-center gap-2 py-2"
+                                  >
+                                    <TokenAvatar
+                                      name={asset.name}
+                                      iconUri={asset.icon}
+                                      sizeClassName="h-7 w-7"
+                                    />
+                                    <span
+                                      className="min-w-0 flex-1 truncate text-sm wallet-muted"
+                                      title={asset.name}
+                                    >
+                                      {asset.name}
+                                    </span>
+                                    <span className="max-w-[66%] break-all text-right text-sm font-semibold tabular-nums wallet-text-strong">
+                                      {asset.amount}{' '}
+                                      <span className="text-xs wallet-muted">
+                                        {asset.symbol}
+                                      </span>
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-                              <span className="wallet-muted">
-                                {addonT('module.liquidity', 'Liquidity')}
-                              </span>
-                              <span className="font-medium text-white">
-                                {formatCompactBchAmount(
-                                  position.pool.output.amountSatoshis
-                                )}{' '}
-                                -{' '}
-                                {formatTokenDisplayAmount(
-                                  position.pool.output.tokenAmount,
-                                  poolTokenDecimals,
-                                  poolTokenSymbol
-                                )}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
+                            </button>
+                          );
+                        })}
                     </div>
                   </div>
                 ) : walletPoolsRefreshing ? (
@@ -6712,7 +6676,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
           title={
             activeView === 'merchant'
               ? 'Review Merchant Payment'
-              : 'Review Cauldron Swap'
+              : 'Review swap'
           }
           subtitle={
             activeView === 'merchant' && merchantPaymentProposal
@@ -6750,6 +6714,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         >
           <div className="space-y-3 px-1 py-2 text-sm">
             <div className="rounded-2xl border border-[var(--wallet-border)] px-4 py-3">
+              <DexSplit trades={quote.trades} />
               {merchantPaymentProposal && merchantTerms ? (
                 <>
                   <div className="flex items-center justify-between gap-3">
@@ -6809,6 +6774,14 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               )}
               {!merchantPaymentProposal ? (
                 <>
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <span className="wallet-muted">
+                      {addonT('module.networkFee', 'Network fee')}
+                    </span>
+                    <span className="wallet-text-strong">
+                      {formatCompactBchAmount(quote.estimatedFeeSatoshis)}
+                    </span>
+                  </div>
                   <div className="mt-2 flex items-center justify-between gap-3">
                     <span className="wallet-muted">
                       {addonT('module.receive', 'Receive')}
@@ -7118,11 +7091,18 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                 <span className="text-right font-medium wallet-text-strong">
                   {merchantPaymentProposal.route.summary.supply > 0n &&
                   merchantPaymentProposal.route.summary.demand > 0n
-                    ? `1 ${merchantPaymentProposal.tokenSymbol} ≈ ${(
-                        Number(merchantPaymentProposal.route.summary.supply) /
-                        Number(merchantPaymentProposal.route.summary.demand) /
-                        100_000_000
-                      ).toFixed(8)} BCH`
+                    ? `1 ${merchantPaymentProposal.tokenSymbol} ≈ ${formatBchAmount(
+                        merchantPaymentProposal.route.supplyTokenId ===
+                          CAULDRON_NATIVE_BCH
+                          ? (merchantPaymentProposal.route.summary.supply *
+                              10n **
+                                BigInt(merchantPaymentProposal.tokenDecimals)) /
+                              merchantPaymentProposal.route.summary.demand
+                          : (merchantPaymentProposal.route.summary.demand *
+                              10n **
+                                BigInt(merchantPaymentProposal.tokenDecimals)) /
+                              merchantPaymentProposal.route.summary.supply
+                      )} BCH`
                     : 'Direct payment'}
                 </span>
               </div>
@@ -7166,9 +7146,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               <div className="flex items-center justify-between gap-3">
                 <span className="wallet-muted">Routing</span>
                 <span className="font-medium wallet-text-strong">
-                  {merchantPaymentProposal.route.trades.length > 0
-                    ? 'Cauldron'
-                    : 'Direct'}
+                  {routeDexLabel(merchantPaymentProposal.route.trades)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -7190,7 +7168,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         </div>
       ) : null}
 
-      {poolReview ? (
+      {poolReview && !broadcastNotice ? (
         <ContainedSwipeConfirmModal
           key={poolReviewRevision}
           open={Boolean(poolReview)}
@@ -7199,7 +7177,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               ? addonT('module.reviewPoolCreation', 'Review pool creation')
               : addonT('module.reviewPoolWithdrawal', 'Review pool withdrawal')
           }
-          subtitle={selectedPoolName}
+          subtitle={`${poolDexLabel(poolReview.kind === 'create' ? poolReview.built.feeLevel : poolReview.pool.parameters.feeLevel)} · ${poolReview.kind === 'create' ? effectiveName : selectedPoolName}`}
           loading={submitting}
           warning={
             <span>{addonT('module.slideConfirm', 'Slide to confirm.')}</span>
@@ -7272,9 +7250,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                   {addonT('module.estimatedFee', 'Estimated network fee')}
                 </span>
                 <span className="font-medium wallet-text-strong">
-                  {formatCompactBchAmount(
-                    poolReview.built.estimatedFeeSatoshis
-                  )}
+                  {formatCompactBchAmount(getTradeNetworkFee(poolReview.built))}
                 </span>
               </div>
             </div>
@@ -7282,7 +7258,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         </ContainedSwipeConfirmModal>
       ) : null}
 
-      {selectedWalletPoolPosition ? (
+      {selectedWalletPoolPosition && !poolReview ? (
         <div className="absolute inset-0 z-30 flex items-end bg-black/50 px-4 pb-4 pt-4">
           <div className="wallet-card flex max-h-full w-full flex-col rounded-[28px] p-4">
             <div className="flex items-center justify-between gap-3">
@@ -7299,7 +7275,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
             <div className="mt-4 flex gap-3">
               <button
                 type="button"
-                onClick={() => void handlePrepareWithdrawPool()}
+                onClick={() => void handleWithdrawPool()}
                 className="wallet-btn-primary flex-1"
                 disabled={submitting}
               >
@@ -7510,10 +7486,15 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                   </div>
                 ) : (
                   <p className="text-sm wallet-muted">
-                    {addonT(
-                      'module.noRecentActivity',
-                      'No recent LP activity is available yet.'
-                    )}
+                    {selectedWalletPoolPosition?.pool.version === 'guanaco-v1'
+                      ? addonT(
+                          'module.guanacoPositionHistory',
+                          'Activity history and fee APY are unavailable for this Guanaco position.'
+                        )
+                      : addonT(
+                          'module.noRecentActivity',
+                          'No recent LP activity is available yet.'
+                        )}
                   </p>
                 )}
               </div>
@@ -7546,7 +7527,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                 <h2 className="mt-1 text-xl font-semibold wallet-text-strong">
                   {activeView === 'merchant'
                     ? 'Merchant Stablecoins'
-                    : 'Cauldron Markets'}
+                    : 'DEX markets'}
                 </h2>
               </div>
               <button
@@ -7591,7 +7572,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
                 <div className="rounded-2xl border border-[var(--wallet-border)] px-4 py-3 text-sm wallet-muted">
                   {activeView === 'merchant'
                     ? 'No merchant stablecoins are available right now.'
-                    : 'No Cauldron tokens are available right now.'}
+                    : 'No swap tokens are available right now.'}
                 </div>
               ) : filteredTokens.length === 0 ? (
                 <div className="rounded-2xl border border-[var(--wallet-border)] px-4 py-3 text-sm wallet-muted">

@@ -1,8 +1,5 @@
-import {
-  binToHex,
-  hash256,
-  hexToBin,
-} from '@bitauth/libauth';
+import { guanacoBps, guanacoRedeem, guanacoUnlock } from './guanaco';
+import { binToHex, hash256, hexToBin } from '@bitauth/libauth';
 
 import { ensureUint8Array, parseSatoshis } from '../../utils/binary';
 import type {
@@ -41,8 +38,12 @@ function assertWithdrawPublicKeyHash(
 export function buildCauldronPoolV0RedeemScript(
   parameters: CauldronPoolParameters
 ): Uint8Array {
-  const withdrawPublicKeyHash = ensureUint8Array(parameters.withdrawPublicKeyHash);
+  const withdrawPublicKeyHash = ensureUint8Array(
+    parameters.withdrawPublicKeyHash
+  );
   assertWithdrawPublicKeyHash(withdrawPublicKeyHash);
+  if (parameters.feeLevel !== undefined)
+    return guanacoRedeem(withdrawPublicKeyHash, parameters.feeLevel);
 
   return Uint8Array.from([
     ...POOL_V0_PRE_PUBKEY_BIN.slice(1),
@@ -54,8 +55,12 @@ export function buildCauldronPoolV0RedeemScript(
 export function buildCauldronPoolV0ExchangeUnlockingBytecode(
   parameters: CauldronPoolParameters
 ): Uint8Array {
-  const withdrawPublicKeyHash = ensureUint8Array(parameters.withdrawPublicKeyHash);
+  const withdrawPublicKeyHash = ensureUint8Array(
+    parameters.withdrawPublicKeyHash
+  );
   assertWithdrawPublicKeyHash(withdrawPublicKeyHash);
+  if (parameters.feeLevel !== undefined)
+    return guanacoUnlock(withdrawPublicKeyHash, parameters.feeLevel);
 
   return Uint8Array.from([
     ...POOL_V0_PRE_PUBKEY_BIN,
@@ -98,8 +103,26 @@ export function extractCauldronPoolV0ParametersFromUnlockingBytecode(
 ): ParsedCauldronUnlockingBytecode | null {
   if (unlockingBytecode.length < POOL_V0_UNLOCKING_SIZE) return null;
 
+  // Guanaco v1 uses OP_PUSHDATA1 for its final redeem-script push.
+  for (const feeLevel of guanacoBps.keys()) {
+    const length = guanacoUnlock(new Uint8Array(20), feeLevel).length;
+    const start = unlockingBytecode.length - length;
+    if (start < 0 || unlockingBytecode[start] !== 0x4c) continue;
+    const owner = unlockingBytecode.slice(start + 7, start + 27);
+    const expected = guanacoUnlock(owner, feeLevel);
+    if (expected.every((byte, i) => byte === unlockingBytecode[start + i])) {
+      return {
+        kind: start === 0 ? 'trade' : 'withdraw',
+        parameters: { withdrawPublicKeyHash: owner, feeLevel },
+      };
+    }
+  }
+
   const offset = unlockingBytecode.length - POOL_V0_UNLOCKING_SIZE;
-  const pre = unlockingBytecode.slice(offset, offset + POOL_V0_PRE_PUBKEY_BIN.length);
+  const pre = unlockingBytecode.slice(
+    offset,
+    offset + POOL_V0_PRE_PUBKEY_BIN.length
+  );
   const post = unlockingBytecode.slice(
     offset + POOL_V0_PRE_PUBKEY_BIN.length + POOL_V0_PUBKEY_SIZE
   );
@@ -150,18 +173,38 @@ export function tryParseCauldronPoolFromUtxo(
   }
 
   const category = String(candidate.token?.category ?? '').trim();
-  if (!category) return null;
+  const rawSatoshis = candidate.amount ?? candidate.value;
+  const rawTokenAmount = candidate.token?.amount;
+  if (
+    candidate.token?.nft ||
+    !/^[0-9a-f]{64}$/i.test(category) ||
+    !/^[0-9a-f]{64}$/i.test(candidate.tx_hash) ||
+    !Number.isInteger(candidate.tx_pos) ||
+    candidate.tx_pos < 0 ||
+    candidate.tx_pos > 0xffffffff ||
+    (typeof rawTokenAmount === 'number' &&
+      !Number.isSafeInteger(rawTokenAmount)) ||
+    (typeof rawSatoshis === 'number' && !Number.isSafeInteger(rawSatoshis))
+  )
+    return null;
 
-  const tokenAmount = parseSatoshis(candidate.token?.amount);
-  if (tokenAmount <= 0n) return null;
+  const tokenAmount = parseSatoshis(rawTokenAmount);
+  const amountSatoshis = parseSatoshis(rawSatoshis);
+  if (
+    tokenAmount <= 0n ||
+    tokenAmount > 0x7fffffffffffffffn ||
+    amountSatoshis <= 0n ||
+    amountSatoshis > 2100000000000000n
+  )
+    return null;
 
   return {
-    version: '0',
+    version: parameters.feeLevel === undefined ? '0' : 'guanaco-v1',
     parameters,
     txHash: candidate.tx_hash,
     outputIndex: candidate.tx_pos,
     output: {
-      amountSatoshis: parseSatoshis(candidate.amount ?? candidate.value),
+      amountSatoshis,
       tokenCategory: category,
       tokenAmount,
       lockingBytecode,

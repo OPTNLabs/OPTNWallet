@@ -1,3 +1,4 @@
+import { buildCauldronPoolV0LockingBytecode } from '../../../../services/cauldron/script';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -279,7 +280,9 @@ describe('MerchantPayApp', () => {
         amountSatoshis: 10_000_000n,
         tokenCategory: tokenId,
         tokenAmount: 10_000n,
-        lockingBytecode: new Uint8Array([0x51]),
+        lockingBytecode: buildCauldronPoolV0LockingBytecode({
+          withdrawPublicKeyHash: new Uint8Array(20),
+        }),
       },
     };
     const trade = {

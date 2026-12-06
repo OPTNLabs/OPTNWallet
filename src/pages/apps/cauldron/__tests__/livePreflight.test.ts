@@ -13,6 +13,7 @@ import {
 vi.mock('../../../../services/cauldron', async () => ({
   ...(await vi.importActual('../../../../services/cauldron')),
   getCauldronSubscriptionService: vi.fn(),
+  fetchNormalizedCauldronPools: vi.fn(async () => []),
 }));
 
 const mockedGetCauldronSubscriptionService = vi.mocked(

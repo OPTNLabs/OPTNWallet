@@ -1,3 +1,4 @@
+import { protocolCharge, treasuryHex } from './guanaco';
 import {
   binToHex,
   bigIntToCompactUint,
@@ -98,6 +99,7 @@ export type CauldronMerchantPaymentTerms = {
 };
 
 export type BuiltCauldronPoolDepositRequest = {
+  feeLevel?: number;
   signRequest: SignTransactionRequest;
   sourceOutputs: Array<Input & Output & ContractInfo>;
   poolOutput: CauldronSettlementOutput;
@@ -149,7 +151,7 @@ export function calculateSignedTransactionFeeSatoshis(
 ) {
   const decoded = decodeTransaction(hexToBin(signedTransactionHex));
   if (typeof decoded === 'string') {
-    throw new Error(`Unable to decode signed Cauldron transaction: ${decoded}`);
+    throw new Error(`Unable to decode signed DEX transaction: ${decoded}`);
   }
 
   const totalInputValue = sourceOutputs.reduce(
@@ -163,9 +165,7 @@ export function calculateSignedTransactionFeeSatoshis(
   const actualFee = totalInputValue - totalOutputValue;
 
   if (actualFee < 0n) {
-    throw new Error(
-      'Signed Cauldron transaction output value exceeds its inputs.'
-    );
+    throw new Error('Signed DEX transaction output value exceeds its inputs.');
   }
 
   return {
@@ -186,7 +186,7 @@ export function assertSignedTransactionFeeSufficiency(args: {
     sourceOutputs,
     estimatedFeeSatoshis,
     feeRateSatsPerByte = CAULDRON_TARGET_FEE_RATE_SATS_PER_BYTE,
-    transactionLabel = 'Cauldron transaction',
+    transactionLabel = 'DEX transaction',
   } = args;
   const { actualFeeSatoshis, transactionSizeBytes } =
     calculateSignedTransactionFeeSatoshis(signedTransactionHex, sourceOutputs);
@@ -197,6 +197,12 @@ export function assertSignedTransactionFeeSufficiency(args: {
     minimumRelayFeeSatoshis
   );
 
+  // Builders may omit sub-dust change. A larger excess is a settlement error.
+  if (actualFeeSatoshis >= estimatedFeeSatoshis + BigInt(DUST)) {
+    throw new Error(
+      `${transactionLabel} fee exceeds the estimate by more than sub-dust change.`
+    );
+  }
   if (actualFeeSatoshis < requiredFeeSatoshis) {
     throw new Error(
       `${transactionLabel} fee is too low after signing. Required at least ${requiredFeeSatoshis} sats for ${transactionSizeBytes} bytes, but the signed transaction pays ${actualFeeSatoshis} sats.`
@@ -212,7 +218,7 @@ export function assertSignedTransactionCovenantValidity(args: {
   const {
     signedTransactionHex,
     sourceOutputs,
-    transactionLabel = 'Cauldron transaction',
+    transactionLabel = 'DEX transaction',
   } = args;
   const decoded = decodeTransaction(hexToBin(signedTransactionHex));
   if (typeof decoded === 'string') {
@@ -234,7 +240,10 @@ export function assertSignedTransactionCovenantValidity(args: {
     const poolOutpointContext =
       inputIndex !== null &&
       Number.isInteger(inputIndex) &&
-      failingSourceOutput?.contract?.artifact?.contractName === 'CauldronPoolV0'
+      (failingSourceOutput?.contract?.artifact?.contractName ===
+        'CauldronPoolV0' ||
+        failingSourceOutput?.contract?.artifact?.contractName ===
+          'GuanacoPoolV1')
         ? ` Failing pool outpoint ${binToHex(
             failingSourceOutput.outpointTransactionHash
           )}:${failingSourceOutput.outpointIndex}.`
@@ -250,9 +259,7 @@ function toWalletPathName(changeIndex: number): WalletPathName {
   if (changeIndex === 0) return 'receive';
   if (changeIndex === 1) return 'change';
   if (changeIndex === 7) return 'defi';
-  throw new Error(
-    `Unsupported wallet branch for Cauldron signing: ${changeIndex}`
-  );
+  throw new Error(`Unsupported wallet branch for DEX signing: ${changeIndex}`);
 }
 
 function tokenToLibauthToken(token: Token | null | undefined) {
@@ -270,7 +277,8 @@ function tokenToLibauthToken(token: Token | null | undefined) {
 }
 
 function buildCauldronPoolContractInfo(
-  withdrawPublicKeyHash: Uint8Array
+  withdrawPublicKeyHash: Uint8Array,
+  feeLevel?: number
 ): ContractInfo {
   return {
     contract: {
@@ -279,9 +287,13 @@ function buildCauldronPoolContractInfo(
         covenant: false,
         inputs: [],
       },
-      redeemScript: buildCauldronPoolV0RedeemScript({ withdrawPublicKeyHash }),
+      redeemScript: buildCauldronPoolV0RedeemScript({
+        withdrawPublicKeyHash,
+        feeLevel,
+      }),
       artifact: {
-        contractName: 'CauldronPoolV0',
+        contractName:
+          feeLevel === undefined ? 'CauldronPoolV0' : 'GuanacoPoolV1',
       },
     },
   };
@@ -354,7 +366,13 @@ function estimateCauldronTradeTxSize(
       compactUintPrefixToLength(
         bigIntToCompactUint(nextTokenAmount)[0] as number
       );
-    const inputSize = 32 + 4 + 1 + 69 + 4;
+    const inputSize =
+      32 +
+      4 +
+      1 +
+      buildCauldronPoolV0ExchangeUnlockingBytecode(trade.pool.parameters)
+        .length +
+      4;
     return sum + inputSize + outputSize;
   }, 0);
 
@@ -389,7 +407,7 @@ function buildCashAddressOutput(
 ): CauldronSettlementOutput {
   const result = cashAddressToLockingBytecode(address);
   if (typeof result === 'string') {
-    throw new Error(`Invalid cash address for Cauldron output: ${address}`);
+    throw new Error(`Invalid cash address for DEX output: ${address}`);
   }
 
   return {
@@ -426,7 +444,10 @@ function buildPoolSourceOutput(
       amount: trade.pool.output.tokenAmount,
       category: hexToBin(trade.pool.output.tokenCategory),
     },
-    ...buildCauldronPoolContractInfo(withdrawPublicKeyHash),
+    ...buildCauldronPoolContractInfo(
+      withdrawPublicKeyHash,
+      trade.pool.parameters.feeLevel
+    ),
   };
 }
 
@@ -436,14 +457,25 @@ function normalizePoolTradeForTx(trade: CauldronPoolTrade): CauldronPoolTrade {
     trade.pool.ownerAddress,
     trade.pool.ownerPublicKeyHash
   );
+  const parameters = { ...trade.pool.parameters, withdrawPublicKeyHash };
+  const expectedVersion =
+    parameters.feeLevel === undefined ? '0' : 'guanaco-v1';
+  if (trade.pool.version !== expectedVersion) {
+    throw new Error('Pool version does not match fee parameters');
+  }
+  if (
+    !byteArraysEqual(
+      trade.pool.output.lockingBytecode,
+      buildCauldronPoolV0LockingBytecode(parameters)
+    )
+  ) {
+    throw new Error('DEX pool contract mismatch');
+  }
   return {
     ...trade,
     pool: {
       ...trade.pool,
-      parameters: {
-        ...trade.pool.parameters,
-        withdrawPublicKeyHash,
-      },
+      parameters,
     },
   };
 }
@@ -510,7 +542,7 @@ function buildSettlementOutputs(args: {
     const tokenChange =
       totalWalletTokenSupply - totalSupply - directTokenAmount;
     if (tokenChange < 0n) {
-      throw new Error('Insufficient token funding for Cauldron trade');
+      throw new Error('Insufficient token funding for DEX trade');
     }
 
     if (directTokenAmount > 0n) {
@@ -527,14 +559,9 @@ function buildSettlementOutputs(args: {
     // token funding inputs remains wallet value and is only reduced by the
     // network fee, plus a token-output reserve when token change is needed.
     let bchChange = totalWalletBch - feeSatoshis;
-    if (merchantPaymentTerms?.merchantBchAmountSatoshis) {
-      bchChange -= merchantPaymentTerms.merchantBchAmountSatoshis;
-    }
     if (tokenChange > 0n) {
       if (!tokenChangeCategoryHex) {
-        throw new Error(
-          'Missing token category for Cauldron token change output'
-        );
+        throw new Error('Missing token category for DEX token change output');
       }
       const tokenChangeTarget = tokenChangeAddress ?? changeAddress;
       outputs.push(
@@ -550,9 +577,7 @@ function buildSettlementOutputs(args: {
     if (bchChange >= BigInt(DUST)) {
       outputs.push(buildCashAddressOutput(changeAddress, bchChange));
     } else if (bchChange < 0n) {
-      throw new Error(
-        'Insufficient BCH funding for Cauldron fee/change backing'
-      );
+      throw new Error('Insufficient BCH funding for DEX fee/change backing');
     }
     return outputs;
   }
@@ -596,7 +621,7 @@ function buildSettlementOutputs(args: {
       ? 0n
       : totalWalletTokenSupply - totalSupply - directTokenAmount;
   if (tokenChange < 0n) {
-    throw new Error('Insufficient token funding for Cauldron trade');
+    throw new Error('Insufficient token funding for DEX trade');
   }
   if (directTokenAmount > 0n) {
     outputs.push(
@@ -612,9 +637,7 @@ function buildSettlementOutputs(args: {
   // reserve separate from the fixed merchant token output above.
   if (tokenChange > 0n) {
     if (!tokenChangeCategoryHex) {
-      throw new Error(
-        'Missing token category for Cauldron token change output'
-      );
+      throw new Error('Missing token category for DEX token change output');
     }
     outputs.push(
       buildCashAddressOutput(
@@ -631,7 +654,7 @@ function buildSettlementOutputs(args: {
   if (bchChange >= BigInt(DUST)) {
     outputs.push(buildCashAddressOutput(changeAddress, bchChange));
   } else if (bchChange < 0n) {
-    throw new Error('Insufficient BCH funding for Cauldron trade');
+    throw new Error('Insufficient BCH funding for DEX trade');
   }
 
   return outputs;
@@ -644,16 +667,31 @@ function validateTradeDirection(poolTrades: CauldronPoolTrade[]): {
   totalDemand: bigint;
 } {
   if (poolTrades.length === 0) {
-    throw new Error('At least one Cauldron pool trade is required');
+    throw new Error('At least one DEX pool trade is required');
   }
 
   const { supplyTokenId, demandTokenId } = poolTrades[0];
+  const paysBch = supplyTokenId === CAULDRON_NATIVE_BCH;
+  if (paysBch === (demandTokenId === CAULDRON_NATIVE_BCH)) {
+    throw new Error('A DEX trade must have exactly one BCH side');
+  }
+  const category = paysBch ? demandTokenId : supplyTokenId;
   for (const trade of poolTrades) {
+    if (
+      trade.supply <= 0n ||
+      trade.demand <= 0n ||
+      trade.pool.output.tokenCategory !== category ||
+      (paysBch
+        ? trade.pool.output.tokenAmount
+        : trade.pool.output.amountSatoshis) <= trade.demand
+    ) {
+      throw new Error('Invalid DEX pool trade amounts or token category');
+    }
     if (
       trade.supplyTokenId !== supplyTokenId ||
       trade.demandTokenId !== demandTokenId
     ) {
-      throw new Error('All Cauldron pool trades must share the same direction');
+      throw new Error('All DEX pool trades must share the same direction');
     }
   }
 
@@ -707,9 +745,28 @@ function estimateFixedTransactionSize(args: {
   );
 }
 
+function addUniqueInput(
+  seen: Set<string>,
+  txHash: string,
+  index: number
+): void {
+  if (
+    !/^[0-9a-f]{64}$/i.test(txHash) ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > 0xffffffff
+  ) {
+    throw new Error('Invalid DEX input outpoint');
+  }
+  const key = `${txHash.toLowerCase()}:${index}`;
+  if (seen.has(key)) throw new Error('Duplicate DEX input outpoint');
+  seen.add(key);
+}
+
 function validateWalletTokenInputs(
   walletInputs: ResolvedCauldronFundingInput[],
-  allowedTokenCategoryHex?: string
+  allowedTokenCategoryHex?: string,
+  seen = new Set<string>()
 ): {
   totalWalletBch: bigint;
   totalMatchingTokenSupply: bigint;
@@ -718,21 +775,20 @@ function validateWalletTokenInputs(
   let totalMatchingTokenSupply = 0n;
 
   for (const input of walletInputs) {
+    addUniqueInput(seen, input.utxo.tx_hash, input.utxo.tx_pos);
     totalWalletBch += parseSatoshis(input.utxo.amount ?? input.utxo.value);
     const token = input.utxo.token;
     if (!token) continue;
 
     if (token.nft) {
-      throw new Error(
-        'NFT-bearing UTXOs are not supported for Cauldron funding'
-      );
+      throw new Error('NFT-bearing UTXOs are not supported for DEX funding');
     }
     if (
       !allowedTokenCategoryHex ||
       token.category !== allowedTokenCategoryHex
     ) {
       throw new Error(
-        `Unexpected token funding input category for Cauldron transaction: ${token.category}`
+        `Unexpected token funding input category for DEX transaction: ${token.category}`
       );
     }
     totalMatchingTokenSupply += parseSatoshis(token.amount);
@@ -810,7 +866,33 @@ export function buildCauldronTradeRequest(params: {
   );
   const tokenOutputSatoshis =
     params.tokenOutputSatoshis ?? BigInt(TOKEN_OUTPUT_SATS);
-  const normalizedPoolTrades = poolTrades.map(normalizePoolTradeForTx);
+  const normalizedPoolTrades = poolTrades
+    .map(normalizePoolTradeForTx)
+    .sort(
+      (a, b) =>
+        Number(b.pool.version === 'guanaco-v1') -
+        Number(a.pool.version === 'guanaco-v1')
+    );
+  const seenInputs = new Set<string>();
+  for (const { pool } of normalizedPoolTrades)
+    addUniqueInput(seenInputs, pool.txHash, pool.outputIndex);
+  const royalties = normalizedPoolTrades
+    .filter((t) => t.pool.version === 'guanaco-v1')
+    .reverse()
+    .map((t) => {
+      if (t.pool.parameters.feeLevel === undefined)
+        throw new Error('Missing Guanaco fee tier');
+      const delta =
+        t.supplyTokenId === CAULDRON_NATIVE_BCH ? t.supply : t.demand;
+      return {
+        lockingBytecode: hexToBin(treasuryHex),
+        valueSatoshis: protocolCharge(delta, t.pool.parameters.feeLevel),
+      };
+    });
+  const protocolFee = royalties.reduce(
+    (sum, output) => sum + output.valueSatoshis,
+    0n
+  );
   const { supplyTokenId, demandTokenId, totalSupply, totalDemand } =
     validateTradeDirection(normalizedPoolTrades);
 
@@ -819,32 +901,31 @@ export function buildCauldronTradeRequest(params: {
     (params.minimumDemand < 0n || totalDemand < params.minimumDemand)
   ) {
     throw new Error(
-      `Cauldron trade output ${totalDemand} is below the required minimum ${params.minimumDemand}.`
+      `DEX trade output ${totalDemand} is below the required minimum ${params.minimumDemand}.`
     );
   }
 
   const { totalWalletBch, totalMatchingTokenSupply: totalWalletTokenSupply } =
     validateWalletTokenInputs(
       walletInputs,
-      supplyTokenId === CAULDRON_NATIVE_BCH ? undefined : supplyTokenId
+      supplyTokenId === CAULDRON_NATIVE_BCH ? undefined : supplyTokenId,
+      seenInputs
     );
 
   if (supplyTokenId === CAULDRON_NATIVE_BCH) {
     if (walletInputs.some((input) => input.utxo.token)) {
-      throw new Error(
-        'BCH-to-token Cauldron trades expect BCH-only funding inputs'
-      );
+      throw new Error('BCH-to-token DEX trades expect BCH-only funding inputs');
     }
   } else {
     if (totalWalletTokenSupply < totalSupply) {
-      throw new Error('Token-to-BCH Cauldron trades are missing token funding');
+      throw new Error('Token-to-BCH DEX trades are missing token funding');
     }
   }
 
   const buildOutputsForFee = (
     feeSatoshis: bigint
-  ): CauldronSettlementOutput[] =>
-    buildSettlementOutputs({
+  ): CauldronSettlementOutput[] => [
+    ...buildSettlementOutputs({
       supplyTokenId,
       demandTokenId,
       totalDemand,
@@ -856,10 +937,12 @@ export function buildCauldronTradeRequest(params: {
       tokenChangeAddress,
       tokenChangeCategoryHex:
         supplyTokenId === CAULDRON_NATIVE_BCH ? undefined : supplyTokenId,
-      feeSatoshis,
+      feeSatoshis: feeSatoshis + protocolFee,
       tokenOutputSatoshis,
       merchantPaymentTerms: params.merchantPaymentTerms,
-    });
+    }),
+    ...royalties,
+  ];
 
   let settlementOutputs = buildOutputsForFee(0n);
   let estimatedFeeSatoshis =
@@ -881,7 +964,9 @@ export function buildCauldronTradeRequest(params: {
           settlementOutputs
         )
       ) * feeRateSatsPerByte;
-    if (nextFee === estimatedFeeSatoshis) break;
+    // Keep the fee used to build these outputs when a sub-dust change
+    // output disappears. Lowering it can reintroduce the same output.
+    if (nextFee <= estimatedFeeSatoshis) break;
     estimatedFeeSatoshis = nextFee;
   }
 
@@ -923,7 +1008,7 @@ export function buildCauldronTradeRequest(params: {
       transaction,
       sourceOutputs,
       broadcast: params.broadcast ?? false,
-      userPrompt: userPrompt ?? 'Cauldron swap',
+      userPrompt: userPrompt ?? 'DEX swap',
     },
   } as unknown as SignTransactionRequest;
 
@@ -984,14 +1069,8 @@ export function buildCauldronMerchantPaymentRequest(params: {
     ...built,
     paymentKind: 'merchant',
     merchantPaymentMode: 'cauldron',
-    merchantOutputIndexes: [
-      0,
-      ...(merchantPaymentTerms.merchantBchAmountSatoshis > 0n ||
-      (merchantPaymentTerms.incomingAsset === 'token' &&
-        merchantPaymentTerms.merchantTokenAmountAtomic > 0n)
-        ? [1]
-        : []),
-    ],
+    merchantOutputIndexes:
+      merchantPaymentTerms.directIncomingAmountAtomic > 0n ? [0, 1] : [0],
     merchantPaymentTerms,
   };
 }
@@ -1126,7 +1205,9 @@ export function buildCauldronMerchantDirectPaymentRequest(params: {
           outputs: settlementOutputs,
         })
       ) * normalizeCauldronFeeRate(params.feeRateSatsPerByte);
-    if (nextFee === estimatedFeeSatoshis) break;
+    // Keep the fee used to build these outputs when a sub-dust change
+    // output disappears. Lowering it can reintroduce the same output.
+    if (nextFee <= estimatedFeeSatoshis) break;
     estimatedFeeSatoshis = nextFee;
   }
 
@@ -1218,7 +1299,7 @@ function validatePsbtParentOutput(args: {
   const parentTxid = binToHex(hash256(parentBytes).slice().reverse());
   if (parentTxid.toLowerCase() !== args.txid.toLowerCase()) {
     throw new Error(
-      `Cauldron merchant PSBT input ${args.inputIndex} carries a parent transaction for ${parentTxid}, not ${args.txid}.`
+      `DEX merchant PSBT input ${args.inputIndex} carries a parent transaction for ${parentTxid}, not ${args.txid}.`
     );
   }
 
@@ -1490,6 +1571,7 @@ export async function buildCauldronMerchantPaymentPsbt(
 }
 
 export function buildCauldronPoolDepositRequest(params: {
+  feeLevel?: number;
   walletInputs: ResolvedCauldronFundingInput[];
   withdrawPublicKeyHash: Uint8Array;
   tokenCategoryHex: string;
@@ -1520,21 +1602,22 @@ export function buildCauldronPoolDepositRequest(params: {
     ownerAddress
   );
   if (tokenAmount <= 0n) {
-    throw new Error('Cauldron pool token amount must be greater than zero');
+    throw new Error('DEX pool token amount must be greater than zero');
   }
   if (bchAmountSatoshis < BigInt(DUST)) {
-    throw new Error('Cauldron pool BCH amount must be at least dust');
+    throw new Error('DEX pool BCH amount must be at least dust');
   }
 
   const { totalWalletBch, totalMatchingTokenSupply } =
     validateWalletTokenInputs(walletInputs, tokenCategoryHex);
   if (totalMatchingTokenSupply < tokenAmount) {
-    throw new Error('Token funding is insufficient for Cauldron pool creation');
+    throw new Error('Token funding is insufficient for DEX pool creation');
   }
 
   const poolOutput: CauldronSettlementOutput = {
     lockingBytecode: buildCauldronPoolV0LockingBytecode({
       withdrawPublicKeyHash: normalizedWithdrawPublicKeyHash,
+      feeLevel: params.feeLevel,
     }),
     valueSatoshis: bchAmountSatoshis,
     token: {
@@ -1547,11 +1630,16 @@ export function buildCauldronPoolDepositRequest(params: {
     feeSatoshis: bigint
   ): CauldronSettlementOutput[] => {
     const outputs: CauldronSettlementOutput[] = [poolOutput];
+    if (params.feeLevel !== undefined)
+      outputs.push({
+        valueSatoshis: 0n,
+        lockingBytecode: hexToBin(
+          '6a064755414e414314' + binToHex(normalizedWithdrawPublicKeyHash)
+        ),
+      });
     const tokenChangeAmount = totalMatchingTokenSupply - tokenAmount;
     if (tokenChangeAmount < 0n) {
-      throw new Error(
-        'Token funding is insufficient for Cauldron pool creation'
-      );
+      throw new Error('Token funding is insufficient for DEX pool creation');
     }
     if (tokenChangeAmount > 0n) {
       outputs.push(
@@ -1570,7 +1658,7 @@ export function buildCauldronPoolDepositRequest(params: {
     if (bchChange >= BigInt(DUST)) {
       outputs.push(buildCashAddressOutput(changeAddress, bchChange));
     } else if (bchChange < 0n) {
-      throw new Error('Insufficient BCH funding for Cauldron pool creation');
+      throw new Error('Insufficient BCH funding for DEX pool creation');
     }
 
     return outputs;
@@ -1594,7 +1682,9 @@ export function buildCauldronPoolDepositRequest(params: {
           outputs: settlementOutputs,
         })
       ) * feeRateSatsPerByte;
-    if (nextFee === estimatedFeeSatoshis) break;
+    // Keep the fee used to build these outputs when a sub-dust change
+    // output disappears. Lowering it can reintroduce the same output.
+    if (nextFee <= estimatedFeeSatoshis) break;
     estimatedFeeSatoshis = nextFee;
   }
 
@@ -1621,13 +1711,14 @@ export function buildCauldronPoolDepositRequest(params: {
       transaction,
       sourceOutputs,
       broadcast: params.broadcast ?? false,
-      userPrompt: userPrompt ?? 'Create Cauldron pool',
+      userPrompt: userPrompt ?? 'Create DEX pool',
     },
   } as unknown as SignTransactionRequest;
 
   return {
     signRequest,
     sourceOutputs,
+    feeLevel: params.feeLevel,
     poolOutput,
     settlementOutputs,
     estimatedFeeSatoshis,
@@ -1664,6 +1755,26 @@ export function buildCauldronPoolWithdrawRequest(params: {
       withdrawPublicKeyHash: normalizedWithdrawPublicKeyHash,
     },
   };
+  if (
+    !byteArraysEqual(
+      derivePublicKeyHash(ownerInput.utxo.address),
+      normalizedWithdrawPublicKeyHash
+    )
+  ) {
+    throw new Error(
+      'The funding input does not belong to the pool withdrawal key.'
+    );
+  }
+  if (
+    !byteArraysEqual(
+      buildCauldronPoolV0LockingBytecode(normalizedPool.parameters),
+      pool.output.lockingBytecode
+    )
+  ) {
+    throw new Error(
+      'The withdrawal parameters do not match the pool contract.'
+    );
+  }
   const poolWithdrawInputSize =
     32 +
     4 +
@@ -1676,7 +1787,7 @@ export function buildCauldronPoolWithdrawRequest(params: {
 
   const ownerToken = ownerInput.utxo.token;
   if (ownerToken) {
-    throw new Error('Cauldron pool withdrawal owner input must be BCH-only');
+    throw new Error('DEX pool withdrawal owner input must be BCH-only');
   }
 
   const baseRecipientValue =
@@ -1696,9 +1807,7 @@ export function buildCauldronPoolWithdrawRequest(params: {
         : 0n;
     const recipientValue = baseRecipientValue - feeSatoshis;
     if (recipientValue < tokenOutputSatoshis) {
-      throw new Error(
-        'Cauldron pool reserve is too small to withdraw after fee'
-      );
+      throw new Error('DEX pool reserve is too small to withdraw after fee');
     }
 
     const outputs: CauldronSettlementOutput[] = [
@@ -1738,7 +1847,9 @@ export function buildCauldronPoolWithdrawRequest(params: {
           outputs: settlementOutputs,
         })
       ) * feeRateSatsPerByte;
-    if (nextFee === estimatedFeeSatoshis) break;
+    // Keep the fee used to build these outputs when a sub-dust change
+    // output disappears. Lowering it can reintroduce the same output.
+    if (nextFee <= estimatedFeeSatoshis) break;
     estimatedFeeSatoshis = nextFee;
   }
 
@@ -1757,7 +1868,10 @@ export function buildCauldronPoolWithdrawRequest(params: {
         amount: normalizedPool.output.tokenAmount,
         category: hexToBin(normalizedPool.output.tokenCategory),
       },
-      ...buildCauldronPoolContractInfo(normalizedWithdrawPublicKeyHash),
+      ...buildCauldronPoolContractInfo(
+        normalizedWithdrawPublicKeyHash,
+        normalizedPool.parameters.feeLevel
+      ),
     },
     buildWalletSourceOutput(ownerInput),
   ];
@@ -1792,7 +1906,7 @@ export function buildCauldronPoolWithdrawRequest(params: {
       transaction,
       sourceOutputs,
       broadcast: params.broadcast ?? false,
-      userPrompt: userPrompt ?? 'Withdraw Cauldron pool',
+      userPrompt: userPrompt ?? 'Withdraw DEX pool',
     },
   } as unknown as SignTransactionRequest;
 
@@ -1830,19 +1944,19 @@ export async function signAndBroadcastCauldronTradeRequest(
     signedTransactionHex: signedTransaction,
     sourceOutputs: built.sourceOutputs,
     estimatedFeeSatoshis: built.estimatedFeeSatoshis,
-    transactionLabel: 'Cauldron swap',
+    transactionLabel: 'DEX swap',
   });
   assertSignedTransactionCovenantValidity({
     signedTransactionHex: signedTransaction,
     sourceOutputs: built.sourceOutputs,
-    transactionLabel: 'Cauldron swap',
+    transactionLabel: 'DEX swap',
   });
   return TransactionService.sendTransaction(
     signedTransaction,
     built.walletInputs.map((input) => input.utxo),
     {
       source: 'cauldron',
-      sourceLabel: options?.sourceLabel ?? 'Cauldron',
+      sourceLabel: options?.sourceLabel ?? 'DEX Swap',
       recipientSummary: options?.recipientSummary ?? null,
       amountSummary: options?.amountSummary ?? null,
       userPrompt:
@@ -1867,7 +1981,7 @@ export async function signAndBroadcastCauldronMerchantPaymentRequest(
   // parent UTXO state instead of relying on the removed second settlement tx.
   await buildCauldronMerchantPaymentPsbt(built);
   return signAndBroadcastCauldronTradeRequest(walletId, built, {
-    sourceLabel: options?.sourceLabel ?? 'Cauldron Merchant Pay',
+    sourceLabel: options?.sourceLabel ?? 'Merchant Pay',
     recipientSummary: options?.recipientSummary ?? null,
     amountSummary: options?.amountSummary ?? null,
     userPrompt:
@@ -1891,14 +2005,14 @@ export async function signAndBroadcastCauldronPoolDepositRequest(
     signedTransactionHex: result.signedTransaction,
     sourceOutputs: built.sourceOutputs,
     estimatedFeeSatoshis: built.estimatedFeeSatoshis,
-    transactionLabel: 'Cauldron pool creation',
+    transactionLabel: 'DEX pool creation',
   });
   return TransactionService.sendTransaction(
     result.signedTransaction,
     built.walletInputs.map((input) => input.utxo),
     {
       source: 'cauldron',
-      sourceLabel: options?.sourceLabel ?? 'Cauldron Pool',
+      sourceLabel: options?.sourceLabel ?? 'DEX Pool',
       recipientSummary: options?.recipientSummary ?? null,
       amountSummary: options?.amountSummary ?? null,
       userPrompt:
@@ -1923,19 +2037,19 @@ export async function signAndBroadcastCauldronPoolWithdrawRequest(
     signedTransactionHex: result.signedTransaction,
     sourceOutputs: built.sourceOutputs,
     estimatedFeeSatoshis: built.estimatedFeeSatoshis,
-    transactionLabel: 'Cauldron pool withdrawal',
+    transactionLabel: 'DEX pool withdrawal',
   });
   assertSignedTransactionCovenantValidity({
     signedTransactionHex: result.signedTransaction,
     sourceOutputs: built.sourceOutputs,
-    transactionLabel: 'Cauldron pool withdrawal',
+    transactionLabel: 'DEX pool withdrawal',
   });
   return TransactionService.sendTransaction(
     result.signedTransaction,
     [built.ownerInput.utxo],
     {
       source: 'cauldron',
-      sourceLabel: options?.sourceLabel ?? 'Cauldron Pool Withdraw',
+      sourceLabel: options?.sourceLabel ?? 'DEX Pool Withdraw',
       recipientSummary: options?.recipientSummary ?? null,
       amountSummary: options?.amountSummary ?? null,
       userPrompt:

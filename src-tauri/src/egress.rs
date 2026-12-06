@@ -289,6 +289,7 @@ fn isolation_token(host: &str) -> String {
 fn http_host_allowed(host: &str) -> bool {
     const EXACT: &[&str] = &[
         "app.cauldron.quest",
+        "api.guanaco.fi",
         "indexer.riften.net",
         "indexer-chipnet.riften.net",
         "cashtokens.org",
@@ -673,6 +674,7 @@ mod tests {
             "indexer.riften.net",
             "INDEXER-CHIPNET.riften.net.",
             "app.cauldron.quest",
+            "api.guanaco.fi",
             "cashtokens.org",
         ] {
             assert!(http_host_allowed(host), "{host}");

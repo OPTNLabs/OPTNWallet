@@ -1,3 +1,7 @@
+import {
+  routeDexLabel,
+  routeProtocolCharge,
+} from '../../../services/cauldron/guanaco';
 import type { AddonSDK } from '../../../services/AddonsSDK';
 import { interpolateMessage } from '../../../i18n/format';
 import type { SupportedLocale } from '../../../i18n/types';
@@ -24,6 +28,7 @@ import {
 } from '../cauldron/preflight';
 
 export type MerchantQuotePreview = {
+  exactTokenDemand?: bigint;
   createdAt: number;
   expiresAt: number;
   merchantReceivesAtomic: bigint;
@@ -52,6 +57,7 @@ export type MerchantPaymentRequest = {
   customerPaysSats: bigint;
   customerPaysDisplay: string;
   quoteProtectionBps: bigint;
+  routeDexLabel?: string;
   routePoolCount: number;
   maxBchSats: bigint;
   incomingAsset: 'bch' | 'token';
@@ -332,6 +338,19 @@ function buildMerchantPaymentRequestText(params: {
     translate('details.currentBchEstimate', 'Customer pays: {amount}', {
       amount: customerPaysDisplay,
     }),
+    ...(routeProtocolCharge(proposal.route.trades) > 0n
+      ? [
+          translate(
+            'details.dexProtocolFee',
+            'Additional DEX protocol fee: {amount}',
+            {
+              amount: formatCompactBchAmount(
+                routeProtocolCharge(proposal.route.trades)
+              ),
+            }
+          ),
+        ]
+      : []),
     ...(proposal.version === 2
       ? [
           translate('details.conversion', 'Conversion: {percent}', {
@@ -473,7 +492,7 @@ export async function buildMerchantPaymentRequest(params: {
     throw new Error('The merchant quote has expired. Enter the amount again.');
   }
   const incomingAsset = params.draftQuote.incomingAsset ?? 'bch';
-  const customerPaysAtomic =
+  let customerPaysAtomic =
     params.draftQuote.customerPaysAtomic ?? params.draftQuote.customerPaysSats;
   const conversionBps = params.draftQuote.conversionBps ?? 10_000n;
   const directIncomingAmountAtomic =
@@ -516,11 +535,11 @@ export async function buildMerchantPaymentRequest(params: {
           forceRefresh: false,
         }),
         30_000,
-        'Cauldron chain pool refresh'
+        'DEX chain pool refresh'
       );
       currentPools = refreshed.currentPools;
     } catch (error) {
-      console.warn('[MerchantPay] chain Cauldron pool refresh failed', error);
+      console.warn('[MerchantPay] chain DEX pool refresh failed', error);
     }
 
     if (currentPools.length === 0) {
@@ -531,10 +550,10 @@ export async function buildMerchantPaymentRequest(params: {
             tokenId: params.selectedStablecoin.tokenId,
           }),
           15_000,
-          'Cauldron live pool refresh'
+          'DEX pool refresh'
         );
       } catch (error) {
-        console.warn('[MerchantPay] live Cauldron pool refresh failed', error);
+        console.warn('[MerchantPay] live DEX pool refresh failed', error);
       }
     }
 
@@ -542,28 +561,62 @@ export async function buildMerchantPaymentRequest(params: {
     // back to the displayed quote when current chain state could not be read.
     if (currentPools.length === 0) {
       throw new Error(
-        'Current Cauldron liquidity is unavailable. Refresh the quote and try again.'
+        'Current DEX liquidity is unavailable. Refresh the quote and try again.'
       );
     }
 
-    planned = planMerchantTradeForTargetSupply(
-      currentPools,
-      incomingAsset === 'bch'
-        ? CAULDRON_NATIVE_BCH
-        : params.selectedStablecoin.tokenId,
-      incomingAsset === 'bch'
-        ? params.selectedStablecoin.tokenId
-        : CAULDRON_NATIVE_BCH,
-      routedIncomingAmountAtomic,
-      4
-    );
-    if (!planned || planned.summary.supply !== routedIncomingAmountAtomic) {
-      throw new Error(
-        'The requested amount is no longer available from the current Cauldron liquidity.'
+    const exactDemand = params.draftQuote.exactTokenDemand;
+    if (exactDemand !== undefined) {
+      if (
+        incomingAsset !== 'bch' ||
+        conversionBps !== 10_000n ||
+        directIncomingAmountAtomic !== 0n
+      ) {
+        throw new Error('Invalid exact token payment.');
+      }
+      planned = planMerchantTradeForTargetDemand(
+        currentPools,
+        CAULDRON_NATIVE_BCH,
+        params.selectedStablecoin.tokenId,
+        exactDemand,
+        4
       );
+      if (
+        !planned ||
+        planned.summary.demand !== exactDemand ||
+        planned.summary.supply > customerPaysAtomic
+      ) {
+        throw new Error(
+          'The exact payment quote changed. Refresh the payment quote.'
+        );
+      }
+      customerPaysAtomic = planned.summary.supply;
+    } else {
+      planned = planMerchantTradeForTargetSupply(
+        currentPools,
+        incomingAsset === 'bch'
+          ? CAULDRON_NATIVE_BCH
+          : params.selectedStablecoin.tokenId,
+        incomingAsset === 'bch'
+          ? params.selectedStablecoin.tokenId
+          : CAULDRON_NATIVE_BCH,
+        routedIncomingAmountAtomic,
+        4
+      );
+      if (!planned || planned.summary.supply !== routedIncomingAmountAtomic) {
+        throw new Error(
+          'The requested amount is no longer available from the current DEX liquidity.'
+        );
+      }
     }
   }
 
+  if (
+    routeProtocolCharge(planned?.trades ?? []) >
+    routeProtocolCharge(params.draftQuote.trades)
+  ) {
+    throw new Error('The protocol fee increased. Refresh the payment quote.');
+  }
   const routeSummary = planned?.summary ?? {
     supply: 0n,
     demand: 0n,
@@ -649,6 +702,7 @@ export async function buildMerchantPaymentRequest(params: {
     customerPaysDisplay,
     quoteProtectionBps: proposal.quoteProtectionBps,
     routePoolCount: proposal.route.trades.length,
+    routeDexLabel: routeDexLabel(proposal.route.trades),
     maxBchSats: proposal.maxBchSats,
     incomingAsset,
     customerPaysAtomic,

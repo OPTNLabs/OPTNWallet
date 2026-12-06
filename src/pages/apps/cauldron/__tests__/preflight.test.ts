@@ -224,6 +224,47 @@ describe('cauldron preflight helpers', () => {
     expect(resolved.resolvedPools[0]).toEqual(onChainPool);
   });
 
+  it.each([
+    [
+      'an outpoint without reserves',
+      { value_satoshis: undefined, fungible_token_amount: undefined },
+    ],
+    ['an absent output index', { output_index: undefined }],
+    ['a fractional reserve', { value_satoshis: 1050.5 }],
+    ['a nonfungible token', { nonfungible_token_capability: 'none' }],
+    [
+      'an imprecise token amount',
+      { fungible_token_amount: Number.MAX_SAFE_INTEGER + 1 },
+    ],
+    ['an absent locking script', { locking_bytecode: undefined }],
+  ])(
+    'rejects %s when validating funds for a trade',
+    async (_label, overrides) => {
+      const pool = makePool();
+      const row = {
+        transaction_hash: pool.txHash,
+        output_index: pool.outputIndex,
+        value_satoshis: '1000',
+        fungible_token_amount: '500',
+        token_category: pool.output.tokenCategory,
+        locking_bytecode: binToHex(pool.output.lockingBytecode),
+        ...(overrides as Record<string, unknown>),
+      };
+      const sdk = {
+        chain: {
+          queryUnspentByLockingBytecode: async () => ({
+            data: { output: [row] },
+          }),
+        },
+      };
+      const result = await fetchCurrentQuotedPoolsFromChain({
+        sdk,
+        quotedPools: [pool],
+      });
+      expect(result).toEqual({ missingQuotedPoolCount: 1, resolvedPools: [] });
+    }
+  );
+
   it('reports quoted pools that are no longer present on chain', async () => {
     const reviewedPool = makePool({
       txHash: '10'.repeat(32),
@@ -475,7 +516,7 @@ describe('cauldron preflight helpers', () => {
     );
   });
 
-  it('collapses visible wallet pool positions by token category', () => {
+  it('keeps distinct pool positions for the same token while removing duplicates', () => {
     const first = makePosition(
       makePool({
         txHash: '61'.repeat(32),
@@ -507,12 +548,11 @@ describe('cauldron preflight helpers', () => {
     const deduped = dedupeWalletPoolPositionsForDisplay([
       first,
       second,
+      first,
       distinct,
     ]);
 
-    expect(deduped).toHaveLength(2);
-    expect(deduped[0]).toBe(first);
-    expect(deduped[1]).toBe(distinct);
+    expect(deduped).toEqual([first, second, distinct]);
   });
 
   it('rehydrates visible pools from exact chain row reserves before quoting', async () => {
