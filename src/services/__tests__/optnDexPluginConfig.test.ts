@@ -106,7 +106,7 @@ afterEach(() => {
 });
 
 describe('optnDexPluginConfig', () => {
-  it('ships with placeholder recipients and emits zero outputs by default', () => {
+  it('configures CyberAshven and Lightswarm while keeping SayoshiNakamario as placeholder', () => {
     expect(OPTN_DEX_PLUGIN_CONFIG.bps).toBe(25n);
     expect(OPTN_DEX_PLUGIN_CONFIG.maxUsd).toBe(1);
     expect(OPTN_DEX_PLUGIN_CONFIG.recipients.map((r) => r.id)).toEqual([
@@ -114,19 +114,45 @@ describe('optnDexPluginConfig', () => {
       'Lightswarm',
       'SayoshiNakamario',
     ]);
-    for (const recipient of OPTN_DEX_PLUGIN_CONFIG.recipients) {
-      expect(recipient.address).toBe(OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER);
-    }
-    expect(resolveActiveOptnDexRecipients(OPTN_DEX_PLUGIN_CONFIG, false)).toEqual(
-      []
+    expect(OPTN_DEX_PLUGIN_CONFIG.recipients[0]?.address).toBe(
+      'bitcoincash:qq7zv4hntp8rfx55eryvtwu2znhn8j33c5arwcggwq'
     );
+    expect(OPTN_DEX_PLUGIN_CONFIG.recipients[1]?.address).toBe(
+      'bitcoincash:qqnegf8gy3pjh2w2ydj4frc300ckef0n5vte8lxc9f'
+    );
+    expect(OPTN_DEX_PLUGIN_CONFIG.recipients[2]?.address).toBe(
+      OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER
+    );
+    expect(
+      resolveActiveOptnDexRecipients(OPTN_DEX_PLUGIN_CONFIG, false).map(
+        (r) => r.id
+      )
+    ).toEqual(['CyberAshven', 'Lightswarm']);
+    expect(
+      buildOptnDexPluginOutputs({
+        recipientAddress: trader.address,
+        netBchTradeSatoshis: 10_000_000n,
+        bchUsdPrice: null,
+        rotationSeed: 'seed:0',
+        config: OPTN_DEX_PLUGIN_CONFIG,
+        useEnvOverrides: false,
+      }).map((o) => o.valueSatoshis)
+    ).toEqual([12_500n, 12_500n]);
     expect(
       buildOptnDexPluginOutputs({
         recipientAddress: trader.address,
         netBchTradeSatoshis: 100_000_000n,
         bchUsdPrice: 500,
         rotationSeed: 'seed:0',
-        config: OPTN_DEX_PLUGIN_CONFIG,
+        config: {
+          bps: 25n,
+          maxUsd: 1,
+          maxSatoshis: 0n,
+          recipients: [
+            { id: 'p1', address: OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER },
+            { id: 'p2', address: OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER },
+          ],
+        },
         useEnvOverrides: false,
       })
     ).toEqual([]);

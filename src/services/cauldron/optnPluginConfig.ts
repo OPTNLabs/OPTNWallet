@@ -36,19 +36,17 @@ export const OPTN_DEX_PLUGIN_CONFIG: OptnDexPluginConfig = {
   maxSatoshis: 0n,
   recipients: [
     {
-      // CyberAshven: delete this section and put your bitcoincash: address here.
       id: 'CyberAshven',
-      address: OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER,
+      address: 'bitcoincash:qq7zv4hntp8rfx55eryvtwu2znhn8j33c5arwcggwq',
       envKey: 'VITE_OPTN_DEX_RECIPIENT_CYBERASHVEN',
     },
     {
-      // Lightswarm: delete this section and put your bitcoincash: address here.
       id: 'Lightswarm',
-      address: OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER,
+      address: 'bitcoincash:qqnegf8gy3pjh2w2ydj4frc300ckef0n5vte8lxc9f',
       envKey: 'VITE_OPTN_DEX_RECIPIENT_LIGHTSWARM',
     },
     {
-      // SayoshiNakamario: delete this section and put your bitcoincash: address here.
+      // SayoshiNakamario: delete this section and put your bitcoincash: address here later.
       id: 'SayoshiNakamario',
       address: OPTN_DEX_PLUGIN_ADDRESS_PLACEHOLDER,
       envKey: 'VITE_OPTN_DEX_RECIPIENT_SAYOSHINAKAMARIO',
