@@ -4,12 +4,12 @@ import { networkProfile } from '../../utils/networkProfile';
 function env(name: string): string | undefined {
   const metaEnv: Record<string, unknown> =
     typeof import.meta !== 'undefined'
-      ? ((import.meta as ImportMeta & { env?: Record<string, unknown> }).env ??
-        {})
+      ? (import.meta as ImportMeta & { env?: Record<string, unknown> }).env ??
+        {}
       : {};
   const nodeEnv: Record<string, unknown> =
     typeof process !== 'undefined'
-      ? ((process as { env?: Record<string, unknown> }).env ?? {})
+      ? (process as { env?: Record<string, unknown> }).env ?? {}
       : {};
 
   const viteValue = metaEnv[name];
@@ -33,10 +33,9 @@ function isCauldronChipnet(network: Network): boolean {
 }
 
 export function getCauldronAppBaseUrl(network: Network): string {
-  const override =
-    isCauldronChipnet(network)
-      ? env('VITE_CAULDRON_CHIPNET_BASE_URL') || env('CAULDRON_CHIPNET_BASE_URL')
-      : env('VITE_CAULDRON_MAINNET_BASE_URL') || env('CAULDRON_MAINNET_BASE_URL');
+  const override = isCauldronChipnet(network)
+    ? env('VITE_CAULDRON_CHIPNET_BASE_URL') || env('CAULDRON_CHIPNET_BASE_URL')
+    : env('VITE_CAULDRON_MAINNET_BASE_URL') || env('CAULDRON_MAINNET_BASE_URL');
 
   if (override) return normalizeBaseUrl(override);
 
@@ -44,12 +43,11 @@ export function getCauldronAppBaseUrl(network: Network): string {
 }
 
 export function getCauldronApiBaseUrl(network: Network): string {
-  const override =
-    isCauldronChipnet(network)
-      ? env('VITE_CAULDRON_CHIPNET_API_BASE_URL') ||
-        env('CAULDRON_CHIPNET_API_BASE_URL')
-      : env('VITE_CAULDRON_MAINNET_API_BASE_URL') ||
-        env('CAULDRON_MAINNET_API_BASE_URL');
+  const override = isCauldronChipnet(network)
+    ? env('VITE_CAULDRON_CHIPNET_API_BASE_URL') ||
+      env('CAULDRON_CHIPNET_API_BASE_URL')
+    : env('VITE_CAULDRON_MAINNET_API_BASE_URL') ||
+      env('CAULDRON_MAINNET_API_BASE_URL');
 
   if (override) return normalizeBaseUrl(override);
 
@@ -57,6 +55,12 @@ export function getCauldronApiBaseUrl(network: Network): string {
     isCauldronChipnet(network)
       ? 'https://indexer-chipnet.riften.net/cauldron'
       : 'https://indexer.riften.net/cauldron'
+  );
+}
+
+export function getGuanacoApiBaseUrl(): string {
+  return normalizeBaseUrl(
+    env('VITE_GUANACO_API_BASE_URL') || 'https://api.guanaco.fi'
   );
 }
 
@@ -68,12 +72,11 @@ function normalizeServerList(raw: string): string[] {
 }
 
 export function getCauldronRostrumServers(network: Network): string[] {
-  const networkSpecific =
-    isCauldronChipnet(network)
-      ? env('VITE_CAULDRON_CHIPNET_ROSTRUM_SERVERS') ||
-        env('CAULDRON_CHIPNET_ROSTRUM_SERVERS')
-      : env('VITE_CAULDRON_MAINNET_ROSTRUM_SERVERS') ||
-        env('CAULDRON_MAINNET_ROSTRUM_SERVERS');
+  const networkSpecific = isCauldronChipnet(network)
+    ? env('VITE_CAULDRON_CHIPNET_ROSTRUM_SERVERS') ||
+      env('CAULDRON_CHIPNET_ROSTRUM_SERVERS')
+    : env('VITE_CAULDRON_MAINNET_ROSTRUM_SERVERS') ||
+      env('CAULDRON_MAINNET_ROSTRUM_SERVERS');
   const shared =
     env('VITE_CAULDRON_ROSTRUM_SERVERS') || env('CAULDRON_ROSTRUM_SERVERS');
 

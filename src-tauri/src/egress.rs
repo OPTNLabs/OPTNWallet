@@ -290,6 +290,7 @@ fn http_host_allowed(host: &str) -> bool {
     const EXACT: &[&str] = &[
         "app.cauldron.quest",
         "api.guanaco.fi",
+        "gateway.pinata.cloud",
         "indexer.riften.net",
         "indexer-chipnet.riften.net",
         "cashtokens.org",
@@ -675,6 +676,7 @@ mod tests {
             "INDEXER-CHIPNET.riften.net.",
             "app.cauldron.quest",
             "api.guanaco.fi",
+            "gateway.pinata.cloud",
             "cashtokens.org",
         ] {
             assert!(http_host_allowed(host), "{host}");

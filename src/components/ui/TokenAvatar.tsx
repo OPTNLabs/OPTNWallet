@@ -30,6 +30,7 @@ const TokenAvatar: React.FC<TokenAvatarProps> = ({
     : [];
   const index = failure.uri === iconUri ? failure.index : 0;
   const src = sources[index];
+  const nextSource = () => setFailure({ uri: iconUri!, index: index + 1 });
   return (
     <div
       className={`${sizeClassName} shrink-0 overflow-hidden rounded-2xl border border-[var(--wallet-border)] bg-[color-mix(in_oklab,var(--wallet-surface-strong)_72%,transparent)] flex items-center justify-center`}
@@ -38,7 +39,8 @@ const TokenAvatar: React.FC<TokenAvatarProps> = ({
         <RemoteImg
           key={src}
           src={src}
-          onError={() => setFailure({ uri: iconUri!, index: index + 1 })}
+          onError={nextSource}
+          onSourceUnavailable={nextSource}
           alt={name}
           className="h-full w-full object-cover"
           fallback={fallback}

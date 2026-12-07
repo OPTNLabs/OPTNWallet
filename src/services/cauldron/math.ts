@@ -1,3 +1,4 @@
+import { getDustThreshold } from '@bitauth/libauth';
 import { guanacoBps } from './guanaco';
 import type {
   CauldronPool,
@@ -227,6 +228,22 @@ function quoteGuanaco(
     demand <= 0n ||
     pair.reserveB - demand < pair.minReserveB ||
     pair.reserveA + supply > maxInputReserve
+  )
+    return null;
+  const nextBch = pair.feePaidInA
+    ? pair.reserveA + supply
+    : pair.reserveB - demand;
+  const nextTokens = pair.feePaidInA
+    ? pair.reserveB - demand
+    : pair.reserveA + supply;
+  // The P2SH32 script and token category have fixed serialized lengths.
+  if (
+    nextBch <
+    getDustThreshold({
+      lockingBytecode: new Uint8Array(35),
+      valueSatoshis: nextBch,
+      token: { category: new Uint8Array(32), amount: nextTokens },
+    })
   )
     return null;
   return {
