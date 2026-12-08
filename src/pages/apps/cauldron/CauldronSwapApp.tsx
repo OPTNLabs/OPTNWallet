@@ -4375,6 +4375,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
               walletContext.walletId,
               built,
               {
+                expiresAt: merchantPaymentProposal?.expiresAt,
                 assertAuthorized: () => {
                   checkReviewRevision(revision);
                   if (

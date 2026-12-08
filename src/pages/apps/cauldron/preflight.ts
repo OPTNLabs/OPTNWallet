@@ -395,10 +395,11 @@ export async function fetchCurrentCauldronPools(args: {
 }): Promise<CauldronPool[]> {
   const service = getCauldronSubscriptionService(args.network);
   let livePools: CauldronPool[] = [];
-  const snapshot = withTimeout(
-    fetchNormalizedCauldronPools(args.network, undefined, args.tokenId),
-    3500,
-    'DEX snapshot'
+  const snapshotDeadline = Date.now() + 3500;
+  const snapshot = fetchNormalizedCauldronPools(
+    args.network,
+    undefined,
+    args.tokenId
   ).catch(() => []);
   let liveRows: CauldronActivePoolRow[] = [];
   let unsubscribe: (() => Promise<void>) | undefined;
@@ -419,7 +420,11 @@ export async function fetchCurrentCauldronPools(args: {
     if (unsubscribe) await unsubscribe();
   }
 
-  const indexed = await snapshot;
+  const indexed = await withTimeout(
+    snapshot,
+    Math.max(0, snapshotDeadline - Date.now()),
+    'DEX snapshot'
+  ).catch(() => []);
   if (!livePools.length) return indexed;
   return [
     ...indexed.filter((pool) => pool.version === 'guanaco-v1'),

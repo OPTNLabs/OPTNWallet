@@ -1928,6 +1928,7 @@ export async function signAndBroadcastCauldronTradeRequest(
   built: BuiltCauldronTradeRequest,
   options?: {
     assertAuthorized?: () => void;
+    expiresAt?: number;
     sourceLabel?: string | null;
     recipientSummary?: string | null;
     amountSummary?: string | null;
@@ -1956,6 +1957,8 @@ export async function signAndBroadcastCauldronTradeRequest(
     built.walletInputs.map((input) => input.utxo),
     {
       source: 'cauldron',
+      expiresAt: options?.expiresAt,
+      assertAuthorized: options?.assertAuthorized,
       sourceLabel: options?.sourceLabel ?? 'DEX Swap',
       recipientSummary: options?.recipientSummary ?? null,
       amountSummary: options?.amountSummary ?? null,
@@ -1970,6 +1973,7 @@ export async function signAndBroadcastCauldronMerchantPaymentRequest(
   built: BuiltCauldronMerchantPaymentRequest,
   options?: {
     assertAuthorized?: () => void;
+    expiresAt?: number;
     sourceLabel?: string | null;
     recipientSummary?: string | null;
     amountSummary?: string | null;
@@ -1982,6 +1986,7 @@ export async function signAndBroadcastCauldronMerchantPaymentRequest(
   // parent UTXO state instead of relying on the removed second settlement tx.
   await buildCauldronMerchantPaymentPsbt(built);
   return signAndBroadcastCauldronTradeRequest(walletId, built, {
+    expiresAt: options?.expiresAt,
     assertAuthorized: options?.assertAuthorized,
     sourceLabel: options?.sourceLabel ?? 'Merchant Pay',
     recipientSummary: options?.recipientSummary ?? null,
