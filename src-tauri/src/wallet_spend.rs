@@ -258,12 +258,13 @@ pub async fn optn_wallet_broadcast(
             coordinator.submit_guarded(&mut service, prepared.raw, prepared.wire_txid, &guard);
         let outcome = if let Some(expiry) = request.expires_at_ms {
             let remaining = submission_window(expiry, std::time::SystemTime::now())?;
-            tokio::time::timeout(remaining, submission)
-                .await
-                .unwrap_or_else(|_| BroadcastState::Uncertain {
-                    txid: prepared.wire_txid,
-                    attempts: Vec::new(),
-                })
+            optn_runtime::tx_broadcast::with_merchant_deadline(
+                expiry,
+                remaining,
+                prepared.wire_txid,
+                submission,
+            )
+            .await
         } else {
             submission.await
         };

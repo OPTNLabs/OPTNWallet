@@ -252,6 +252,20 @@ export default function TransactionManager() {
       };
     }
 
+    if (
+      priorAttempt &&
+      !authorization &&
+      (priorAttempt.requiresAuthorization ||
+        priorAttempt.sourceLabel === 'Merchant Pay')
+    ) {
+      return {
+        txid: priorAttempt.txid,
+        errorMessage: null,
+        broadcastState:
+          priorAttempt.state === 'seen' ? 'broadcasted' : 'submitted',
+      };
+    }
+
     let txid: string | null = null;
     let errorMessage: string | null = null;
 
@@ -281,6 +295,7 @@ export default function TransactionManager() {
       rawTx: rawTX,
       walletId,
       source: 'wallet',
+      requiresAuthorization: Boolean(authorization),
       spentInputs,
     });
 
