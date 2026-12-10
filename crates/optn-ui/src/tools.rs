@@ -759,7 +759,7 @@ pub fn ActionsPage(transport: UiTransport, state: RwSignal<AppState>) -> impl In
                     <div class="basic-grid">
                         <div class="quick-tile static"><span>"↗"</span>"Send"<small>"BCH or CashTokens"</small></div>
                         <div class="quick-tile static"><span>"↙"</span>"Receive"<small>"BCH or CashTokens"</small></div>
-                        <div class="quick-tile static"><span>"⇄"</span>"Swap"<small>"Via Cauldron"</small></div>
+                        <div class="quick-tile static"><span>"⇄"</span>"Swap"<small>"DEX"</small></div>
                         <div class="quick-tile static"><span>"▢"</span>"Scan QR"<small>"Universal scanner"</small></div>
                         <div class="quick-tile static"><span>"▢"</span>"Buy BCH"<small>"Choose provider"</small></div>
                         <div class="quick-tile static"><span>"▢"</span>"Connect"<small>"Review a request"</small></div>

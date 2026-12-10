@@ -73,9 +73,8 @@ const BUILTIN_ADDONS_BASE: AddonManifest[] = [
       },
       {
         id: 'cauldronSwapApp',
-        name: 'Cauldron',
-        description:
-          'Swap against Cauldron pools and manage owned liquidity positions',
+        name: 'DEX',
+        description: 'Combined liquidity for swaps',
         iconUri: '/assets/images/cauldron.png',
         kind: 'declarative',
         requiredCapabilities: [
@@ -96,7 +95,7 @@ const BUILTIN_ADDONS_BASE: AddonManifest[] = [
         id: 'merchantPayApp',
         name: 'Merchant Pay',
         description:
-          'Accept PUSD while customers pay BCH through Cauldron pools',
+          'Accept PUSD while customers pay BCH through Guanaco / Cauldron pools',
         iconUri: '/assets/images/OPTNUIkeyline.png',
         kind: 'declarative',
         requiredCapabilities: [

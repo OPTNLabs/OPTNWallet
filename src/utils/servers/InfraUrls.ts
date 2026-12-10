@@ -42,6 +42,7 @@ const DEFAULT_INFRA_URL_POOLS: Record<Network, InfraUrlPools> = {
       'https://ipfs.optnlabs.com/ipfs',
       'https://ipfs.io/ipfs',
       'https://dweb.link/ipfs',
+      'https://gateway.pinata.cloud/ipfs',
     ],
     ipfsUploadRelayBases: [
       'https://upload.optnlabs.com',
@@ -68,11 +69,15 @@ const DEFAULT_INFRA_URL_POOLS: Record<Network, InfraUrlPools> = {
     ],
     chaingraphUrls: ['https://gql.chaingraph.pat.mn/v1/graphql'],
     bcmrNativeBaseUrls: ['https://tokenindex.optnlabs.com/v1'],
-    bcmrApiBaseUrls: ['https://bcmr.optnlabs.com/api', 'https://bcmr.paytaca.com/api'],
+    bcmrApiBaseUrls: [
+      'https://bcmr.optnlabs.com/api',
+      'https://bcmr.paytaca.com/api',
+    ],
     ipfsGateways: [
       'https://ipfs.optnlabs.com/ipfs',
       'https://ipfs.io/ipfs',
       'https://dweb.link/ipfs',
+      'https://gateway.pinata.cloud/ipfs',
     ],
     ipfsUploadRelayBases: [
       'https://upload.optnlabs.com',

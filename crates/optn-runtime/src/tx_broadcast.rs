@@ -9,6 +9,57 @@ use crate::chain_service::{
     AttemptFailure, ChainBackendError, ChainPayload, ChainRequest, ChainService, ChainServiceError,
 };
 
+// A single submission stays in this task while the selected provider prepares its route.
+// Scope the deadline to that submission so concurrent wallet operations remain independent.
+struct MerchantWriteDeadline {
+    expires_at_ms: u64,
+    attempted: std::sync::atomic::AtomicBool,
+}
+
+tokio::task_local! { static MERCHANT_WRITE: MerchantWriteDeadline; }
+
+/// Providers call this at the transaction write, after connection setup and serialization.
+pub fn authorize_broadcast_write() -> Result<(), &'static str> {
+    MERCHANT_WRITE
+        .try_with(|deadline| {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|_| "System clock is unavailable.")?;
+            if now.as_millis() >= u128::from(deadline.expires_at_ms) {
+                return Err("This merchant transaction proposal has expired.");
+            }
+            deadline
+                .attempted
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        })
+        .unwrap_or(Ok(()))
+}
+
+pub async fn with_merchant_deadline(
+    expiry: u64,
+    remaining: std::time::Duration,
+    txid: Hash32,
+    submission: impl std::future::Future<Output = BroadcastState>,
+) -> BroadcastState {
+    MERCHANT_WRITE.scope(MerchantWriteDeadline {
+        expires_at_ms: expiry,
+        attempted: std::sync::atomic::AtomicBool::new(false),
+    }, async {
+        tokio::select! {
+            biased;
+            _ = tokio::time::sleep(remaining) => {
+                if MERCHANT_WRITE.with(|d| d.attempted.load(std::sync::atomic::Ordering::Relaxed)) {
+                    BroadcastState::Uncertain { txid, attempts: Vec::new() }
+                } else {
+                    BroadcastState::Unavailable { txid }
+                }
+            }
+            result = submission => result,
+        }
+    }).await
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BroadcastState {
     Prepared {
@@ -221,6 +272,30 @@ async fn guard_submission(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn expired_wait_is_uncertain_only_if_a_write_was_attempted() {
+        for attempted in [false, true] {
+            let state = with_merchant_deadline(
+                u64::MAX,
+                std::time::Duration::from_millis(10),
+                [0; 32],
+                async {
+                    if attempted {
+                        authorize_broadcast_write().unwrap();
+                    }
+                    std::future::pending().await
+                },
+            )
+            .await;
+            assert_eq!(matches!(state, BroadcastState::Uncertain { .. }), attempted);
+            assert_eq!(
+                matches!(state, BroadcastState::Unavailable { .. }),
+                !attempted
+            );
+        }
+    }
+
     use crate::chain::{
         Capability, CapabilityConfidence, CapabilityDiscovery, CapabilitySet, ChainSource,
         ConnectionPolicy, Endpoint, EndpointKind, Evidence, ProtocolFamily, ProviderHealth,

@@ -182,6 +182,28 @@ describe('TransactionManager', () => {
     expect(mockedTxBuilderHelper).not.toHaveBeenCalled();
   });
 
+  it('persists the approval requirement before handoff and refuses a recovery send', async () => {
+    const send = vi.fn(async () => {
+      expect(mockedOutboundTracker.trackAttempt).toHaveBeenCalledWith(
+        expect.objectContaining({ requiresAuthorization: true })
+      );
+      return 'submitted-id';
+    });
+    mockedTxBuilderHelper.mockReturnValue({ sendTransaction: send } as never);
+    const tm = TransactionManager();
+    await tm.sendTransaction('00aa', 7, { check: vi.fn() });
+    mockedOutboundTracker.getByTxid.mockResolvedValue({
+      txid: 'submitted-id',
+      state: 'submitted',
+      walletId: 7,
+      requiresAuthorization: true,
+    } as never);
+    const recovered = await tm.sendTransaction('00aa', 7);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(recovered.broadcastState).toBe('submitted');
+    expect(mockedOutboundTracker.remove).not.toHaveBeenCalled();
+  });
+
   it('desktop retains uncertain inputs if IPC fails or a later retry is refused', async () => {
     vi.mocked(isDesktopPlatform).mockReturnValue(true);
     vi.mocked(invoke).mockImplementation(async (command) => {

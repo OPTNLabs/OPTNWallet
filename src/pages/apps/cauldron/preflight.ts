@@ -1,3 +1,4 @@
+import { withTimeout } from '../../../services/cauldron/withTimeout';
 import { binToHex, hexToBin } from '@bitauth/libauth';
 
 import type { AddonSDK } from '../../../services/AddonsSDK';
@@ -14,7 +15,6 @@ import {
   tryParseCauldronPoolFromUtxo,
 } from '../../../services/cauldron';
 import type { UTXO } from '../../../types/types';
-import { parseSatoshis } from '../../../utils/binary';
 
 type CauldronChainPoolSdk = Pick<AddonSDK, 'chain'>;
 
@@ -74,14 +74,35 @@ export function getPoolSelectionId(pool: CauldronPool): string {
   return pool.poolId ?? `${pool.txHash}:${pool.outputIndex}`;
 }
 
-function getChainRowLockingBytecode(
-  row: Record<string, unknown>,
-  fallback: Uint8Array
-): Uint8Array {
-  const lockingBytecodeHex = stripChaingraphHexBytes(
-    row.locking_bytecode ?? row.lockingBytecode
-  );
-  return lockingBytecodeHex ? hexToBin(lockingBytecodeHex) : fallback;
+function parsePositiveReserve(value: unknown, maximum: bigint): bigint | null {
+  if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
+  if (
+    typeof value !== 'number' &&
+    typeof value !== 'bigint' &&
+    typeof value !== 'string'
+  )
+    return null;
+  const digits = String(value);
+  if (!/^[1-9][0-9]{0,18}$/.test(digits)) return null;
+  const amount = BigInt(digits);
+  return amount <= maximum ? amount : null;
+}
+
+// Discovery may return many distinct locks. Limit simultaneous requests to the chain service.
+async function mapChainQueries<T, R>(
+  items: T[],
+  query: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await query(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(8, items.length) }, worker));
+  return results;
 }
 
 async function queryPoolsForTokenId(
@@ -118,9 +139,19 @@ async function queryPoolsForTokenId(
       lockingBytecodeHex,
       tokenId
     );
-    const rows = Array.isArray(response?.data?.output)
-      ? (response.data.output as CauldronActivePoolRow[])
-      : [];
+    if (
+      !Array.isArray(response?.data?.output) ||
+      (Array.isArray(response.errors) && response.errors.length)
+    ) {
+      throw new Error(
+        'The chain service could not verify the current pool outputs.'
+      );
+    }
+    const rows = response.data.output as CauldronActivePoolRow[];
+    if (!clientCache.has(cacheKey) && clientCache.size >= 512) {
+      const oldest = clientCache.keys().next();
+      if (!oldest.done) clientCache.delete(oldest.value);
+    }
     clientCache.set(cacheKey, {
       expiresAt: Date.now() + CHAIN_QUERY_CACHE_TTL_MS,
       rows,
@@ -140,6 +171,7 @@ async function resolvePoolsAgainstChain(args: {
   sdk: CauldronChainPoolSdk;
   pools: CauldronPool[];
   forceRefresh?: boolean;
+  displayOnly?: boolean;
 }): Promise<{
   resolvedByOutpoint: Map<string, CauldronPool>;
   missingCount: number;
@@ -152,12 +184,13 @@ async function resolvePoolsAgainstChain(args: {
     ...new Map(pools.map((pool) => [getPoolOutpointKey(pool), pool])).values(),
   ];
 
-  const resolvedCandidates = await Promise.all(
-    uniquePools.map(async (pool) => {
+  const resolvedCandidates = await mapChainQueries(
+    uniquePools,
+    async (pool) => {
       const rows = await queryPoolsForTokenId(
         sdk,
         binToHex(pool.output.lockingBytecode),
-        pool.output.tokenCategory,
+        pool.output.tokenCategory.toLowerCase(),
         forceRefresh
       );
       const outpointKey = getPoolOutpointKey(pool);
@@ -165,20 +198,23 @@ async function resolvePoolsAgainstChain(args: {
         (row) => getChainRowOutpointKey(row) === outpointKey
       );
       return { exactRow, outpointKey, pool };
-    })
+    }
   );
 
   for (const candidate of resolvedCandidates) {
-    if (!candidate.exactRow) {
+    const refreshed =
+      candidate.exactRow &&
+      rehydratePoolFromChainRow(
+        candidate.pool,
+        candidate.exactRow,
+        args.displayOnly
+      );
+    if (!refreshed) {
       missingCount += 1;
       continue;
     }
 
-    resolvedByOutpoint.set(
-      candidate.outpointKey,
-      rehydratePoolFromChainRow(candidate.pool, candidate.exactRow) ??
-        candidate.pool
-    );
+    resolvedByOutpoint.set(candidate.outpointKey, refreshed);
   }
 
   return { resolvedByOutpoint, missingCount };
@@ -186,26 +222,58 @@ async function resolvePoolsAgainstChain(args: {
 
 function rehydratePoolFromChainRow(
   pool: CauldronPool,
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  displayOnly = false
 ): CauldronPool | null {
-  const tokenCategory =
-    stripChaingraphHexBytes(
-      row.token_category ??
-        row.token_id ??
-        row.token ??
-        row.category ??
-        row.tokenCategory
-    ) || pool.output.tokenCategory;
-  const amountSatoshis = parseSatoshis(
-    row.value_satoshis ?? row.value ?? row.sats ?? row.amount
+  if (!getChainRowOutpointKey(row)) return null;
+  // An outpoint alone confirms presence for display, but cannot validate quoted reserves.
+  if (
+    displayOnly &&
+    getChainRowOutpointKey(row) === getPoolOutpointKey(pool) &&
+    Object.keys(row).every((key) =>
+      [
+        'transaction_hash',
+        'txid',
+        'tx_hash',
+        'new_utxo_txid',
+        'output_index',
+        'tx_pos',
+        'vout',
+        'new_utxo_n',
+      ].includes(key)
+    )
+  )
+    return pool;
+  const tokenCategory = stripChaingraphHexBytes(
+    row.token_category ??
+      row.token_id ??
+      row.token ??
+      row.category ??
+      row.tokenCategory
   );
-  const tokenAmount = parseSatoshis(
+  if (tokenCategory !== pool.output.tokenCategory.toLowerCase()) return null;
+  if (
+    row.nonfungible_token_capability != null ||
+    row.nonfungible_token_commitment != null
+  )
+    return null;
+  const lockingHex = stripChaingraphHexBytes(
+    row.locking_bytecode ?? row.lockingBytecode
+  );
+  if (lockingHex !== binToHex(pool.output.lockingBytecode)) return null;
+  const amountSatoshis = parsePositiveReserve(
+    row.value_satoshis ?? row.value ?? row.sats ?? row.amount,
+    2100000000000000n
+  );
+  const tokenAmount = parsePositiveReserve(
     row.fungible_token_amount ??
       row.token_amount ??
       row.amount_token ??
       row.tokenAmount ??
-      row.tokens
+      row.tokens,
+    0x7fffffffffffffffn
   );
+  if (amountSatoshis === null || tokenAmount === null) return null;
   const parsed = tryParseCauldronPoolFromUtxo(
     {
       tx_hash: stripChaingraphHexBytes(
@@ -224,10 +292,7 @@ function rehydratePoolFromChainRow(
         category: tokenCategory,
         amount: tokenAmount,
       },
-      lockingBytecode: getChainRowLockingBytecode(
-        row,
-        pool.output.lockingBytecode
-      ),
+      lockingBytecode: hexToBin(lockingHex),
     },
     pool.parameters
   );
@@ -289,26 +354,24 @@ export async function fetchCurrentLiquidityPoolsFromChain(args: {
   const currentPoolsByOutpoint = new Map<string, CauldronPool>();
   let missingQuotedPoolCount = 0;
 
-  const candidates = await Promise.all(
-    uniquePools.map(async (pool) => {
-      const rows = await queryPoolsForTokenId(
-        sdk,
-        binToHex(pool.output.lockingBytecode),
-        pool.output.tokenCategory,
-        forceRefresh
-      );
-      const exactRow = rows.find(
-        (row) => getChainRowOutpointKey(row) === getPoolOutpointKey(pool)
-      );
-      const rowsToRehydrate = exactRow ? [exactRow] : rows;
-      const currentPools = rowsToRehydrate.flatMap((row) => {
-        const refreshed = rehydratePoolFromChainRow(pool, row);
-        if (refreshed) return [refreshed];
-        return exactRow ? [pool] : [];
-      });
-      return { currentPools };
-    })
-  );
+  const candidates = await mapChainQueries(uniquePools, async (pool) => {
+    const rows = await queryPoolsForTokenId(
+      sdk,
+      binToHex(pool.output.lockingBytecode),
+      pool.output.tokenCategory.toLowerCase(),
+      forceRefresh
+    );
+    const exactRow = rows.find(
+      (row) => getChainRowOutpointKey(row) === getPoolOutpointKey(pool)
+    );
+    const rowsToRehydrate = exactRow ? [exactRow] : rows;
+    const currentPools = rowsToRehydrate.flatMap((row) => {
+      const refreshed = rehydratePoolFromChainRow(pool, row);
+      if (refreshed) return [refreshed];
+      return [];
+    });
+    return { currentPools };
+  });
 
   for (const candidate of candidates) {
     if (candidate.currentPools.length === 0) {
@@ -331,6 +394,13 @@ export async function fetchCurrentCauldronPools(args: {
   tokenId: string;
 }): Promise<CauldronPool[]> {
   const service = getCauldronSubscriptionService(args.network);
+  let livePools: CauldronPool[] = [];
+  const snapshotDeadline = Date.now() + 3500;
+  const snapshot = fetchNormalizedCauldronPools(
+    args.network,
+    undefined,
+    args.tokenId
+  ).catch(() => []);
   let liveRows: CauldronActivePoolRow[] = [];
   let unsubscribe: (() => Promise<void>) | undefined;
 
@@ -338,11 +408,10 @@ export async function fetchCurrentCauldronPools(args: {
     unsubscribe = await service.subscribe(args.tokenId, (rows) => {
       liveRows = rows;
     });
-    const livePools = liveRows
+    livePools = liveRows
       .map((row) => normalizeCauldronPoolRow(row))
       .filter((pool): pool is CauldronPool => pool !== null)
       .filter((pool) => pool.output.tokenCategory === args.tokenId);
-    if (livePools.length > 0) return livePools;
   } catch {
     // The public REST snapshot below is also a chain-derived source. It keeps
     // merchant/buyer preflight usable while a Cauldron Rostrum feed is empty
@@ -351,15 +420,16 @@ export async function fetchCurrentCauldronPools(args: {
     if (unsubscribe) await unsubscribe();
   }
 
-  try {
-    return await fetchNormalizedCauldronPools(
-      args.network,
-      undefined,
-      args.tokenId
-    );
-  } catch {
-    return [];
-  }
+  const indexed = await withTimeout(
+    snapshot,
+    Math.max(0, snapshotDeadline - Date.now()),
+    'DEX snapshot'
+  ).catch(() => []);
+  if (!livePools.length) return indexed;
+  return [
+    ...indexed.filter((pool) => pool.version === 'guanaco-v1'),
+    ...livePools,
+  ];
 }
 
 export async function fetchCurrentQuotedPoolsFromCauldron(args: {
@@ -408,6 +478,7 @@ export async function fetchVisiblePoolsFromChain(args: {
     await resolvePoolsAgainstChain({
       sdk,
       pools: visiblePools,
+      displayOnly: true,
       forceRefresh,
     });
 
@@ -433,9 +504,15 @@ function getChainRowOutpointKey(row: Record<string, unknown>): string {
   const txHash = stripChaingraphHexBytes(
     row.transaction_hash ?? row.txid ?? row.tx_hash ?? row.new_utxo_txid
   );
-  const outputIndex = Number(
-    row.output_index ?? row.tx_pos ?? row.vout ?? row.new_utxo_n ?? 0
-  );
+  const rawIndex = row.output_index ?? row.tx_pos ?? row.vout ?? row.new_utxo_n;
+  if (
+    !/^[0-9a-f]{64}$/.test(txHash) ||
+    (typeof rawIndex !== 'number' && typeof rawIndex !== 'string') ||
+    !/^(0|[1-9][0-9]{0,9})$/.test(String(rawIndex))
+  )
+    return '';
+  const outputIndex = Number(rawIndex);
+  if (outputIndex > 0xffffffff) return '';
   return `${txHash}:${outputIndex}`;
 }
 

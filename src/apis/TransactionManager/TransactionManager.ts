@@ -13,7 +13,11 @@ import TransactionBuilderHelper from './TransactionBuilderHelper';
 import { DUST } from '../../utils/constants';
 import { minTokenOutputSats } from '../../utils/tokenOutputSats';
 import { logError, logWarn, toErrorMessage } from '../../utils/errorHandling';
-import { classifyBroadcastFailure } from '../../utils/broadcastErrors';
+import {
+  type BroadcastAuthorization,
+  BroadcastNotSubmitted,
+  classifyBroadcastFailure,
+} from '../../utils/broadcastErrors';
 import { toTokenAwareCashAddress } from '../../utils/cashAddress';
 import { binToHex, hexToBin } from '../../utils/hex';
 import { sha256 } from '../../utils/hash';
@@ -216,7 +220,8 @@ export default function TransactionManager() {
 
   async function sendTransaction(
     rawTX: string,
-    walletIdOverride?: number | null
+    walletIdOverride?: number | null,
+    authorization?: BroadcastAuthorization
   ): Promise<{
     txid: string | null;
     errorMessage: string | null;
@@ -244,6 +249,20 @@ export default function TransactionManager() {
         errorMessage: null,
         broadcastState:
           priorAttempt.state === 'broadcasted' ? 'broadcasted' : 'submitted',
+      };
+    }
+
+    if (
+      priorAttempt &&
+      !authorization &&
+      (priorAttempt.requiresAuthorization ||
+        priorAttempt.sourceLabel === 'Merchant Pay')
+    ) {
+      return {
+        txid: priorAttempt.txid,
+        errorMessage: null,
+        broadcastState:
+          priorAttempt.state === 'seen' ? 'broadcasted' : 'submitted',
       };
     }
 
@@ -276,6 +295,7 @@ export default function TransactionManager() {
       rawTx: rawTX,
       walletId,
       source: 'wallet',
+      requiresAuthorization: Boolean(authorization),
       spentInputs,
     });
 
@@ -297,7 +317,8 @@ export default function TransactionManager() {
           rawTX,
           walletId,
           sessionGeneration,
-          selected.network.currentNetwork
+          selected.network.currentNetwork,
+          authorization
         );
         const accepted =
           result.status === 'accepted' && result.txid === derivedTxid;
@@ -330,7 +351,10 @@ export default function TransactionManager() {
         }
         txid = result.txid;
       } else {
-        txid = await TransactionBuilderHelper().sendTransaction(rawTX);
+        txid = await TransactionBuilderHelper().sendTransaction(
+          rawTX,
+          authorization?.check
+        );
       }
       if (derivedTxid) {
         await OutboundTransactionTracker.markState(
@@ -346,6 +370,24 @@ export default function TransactionManager() {
         error,
         'Broadcast failed without a reason.'
       );
+      if (error instanceof BroadcastNotSubmitted) {
+        if (derivedTxid && priorAttempt?.state === 'submitted') {
+          await OutboundTransactionTracker.markState(
+            derivedTxid,
+            'submitted',
+            priorAttempt.lastError ?? null,
+            walletId
+          );
+          return {
+            txid: derivedTxid,
+            errorMessage: null,
+            broadcastState: 'submitted',
+          };
+        }
+        if (derivedTxid)
+          await OutboundTransactionTracker.remove(derivedTxid, walletId);
+        return { txid: null, errorMessage: message };
+      }
       const classified = classifyBroadcastFailure(message);
       if (
         derivedTxid &&
