@@ -8,6 +8,7 @@ import type { AddonAppDefinition, AddonManifest } from '../../types/addons';
 import PageHeader from '../../components/ui/PageHeader';
 import SectionCard from '../../components/ui/SectionCard';
 import SectionHeader from '../../components/ui/SectionHeader';
+import { DexAppTile } from './DexAppTile';
 import ActionTile from '../../components/ui/ActionTile';
 import SegmentedSubnav from '../../components/ui/SegmentedSubnav';
 import TokenAvatar from '../../components/ui/TokenAvatar';
@@ -182,105 +183,124 @@ const AppsView = () => {
           ? t('apps.advancedBestFor')
           : t('apps.utilsBestFor');
 
-  const renderAppCard = (app: AppCard) => (
-    <ActionTile
-      key={app.id}
-      compact
-      title={app.name}
-      description={getAppDescription(app)}
-      layout="horizontal"
-      descriptionLines={2}
-      className="overflow-hidden"
-      style={{ height: '112px' }}
-      disabled={app.disabled || (app.comingSoon && isNativeRuntime && !devMode)}
-      trailing={
-        isComingSoonApp(app.id, app.name) ? (
-          <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
-            {t('apps.comingSoon')}
-          </span>
-        ) : null
-      }
-      onClick={
-        app.disabled
-          ? undefined
-          : () => {
-              if (app.id === 'optn.wallet.contracts') {
-                navigate('/contract', {
+  const renderAppCard = (app: AppCard) =>
+    !app.disabled &&
+    !(app.comingSoon && isNativeRuntime && !devMode) &&
+    [
+      'optn.builtin.demo:cauldronSwapApp',
+      'optn.builtin.cauldron:cauldronSwapApp',
+    ].includes(app.id) ? (
+      <DexAppTile
+        key={app.id}
+        title={app.name}
+        description={getAppDescription(app)}
+        combined={currentNetwork === Network.MAINNET}
+        onClick={() =>
+          navigate(`/apps/${app.id}`, { state: { returnTo: '/apps' } })
+        }
+      />
+    ) : (
+      <ActionTile
+        key={app.id}
+        compact
+        title={app.name}
+        description={getAppDescription(app)}
+        layout="horizontal"
+        descriptionLines={2}
+        className="overflow-hidden"
+        style={{ height: '112px' }}
+        disabled={
+          app.disabled || (app.comingSoon && isNativeRuntime && !devMode)
+        }
+        trailing={
+          isComingSoonApp(app.id, app.name) ? (
+            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+              {t('apps.comingSoon')}
+            </span>
+          ) : null
+        }
+        onClick={
+          app.disabled
+            ? undefined
+            : () => {
+                if (app.id === 'optn.wallet.contracts') {
+                  navigate('/contract', {
+                    state: { returnTo: '/apps' },
+                  });
+                  return;
+                }
+                if (app.id === 'optn.wallet.quantumroot') {
+                  navigate('/quantumroot', {
+                    state: { returnTo: '/apps' },
+                  });
+                  return;
+                }
+                if (app.id === 'optn.wallet.cashfusion') {
+                  // First-class app route — not Settings (that felt like a UI bug).
+                  navigate('/cashfusion', {
+                    state: { returnTo: '/apps' },
+                  });
+                  return;
+                }
+                if (app.id === 'optn.wallet.nostr-chat') {
+                  navigate('/chat', { state: { returnTo: '/apps' } });
+                  return;
+                }
+                if (app.name.toLowerCase().includes('paryonusd')) {
+                  navigate('/paryon', {
+                    state: { returnTo: '/apps' },
+                  });
+                  return;
+                }
+                if (
+                  app.id ===
+                  'optn.builtin.paper-wallet-sweep:paperWalletSweepApp'
+                ) {
+                  navigate('/paper-wallet-sweep', {
+                    state: { returnTo: '/apps' },
+                  });
+                  return;
+                }
+                navigate(`/apps/${app.id}`, {
                   state: { returnTo: '/apps' },
                 });
-                return;
               }
-              if (app.id === 'optn.wallet.quantumroot') {
-                navigate('/quantumroot', {
-                  state: { returnTo: '/apps' },
-                });
-                return;
-              }
-              if (app.id === 'optn.wallet.cashfusion') {
-                // First-class app route — not Settings (that felt like a UI bug).
-                navigate('/cashfusion', {
-                  state: { returnTo: '/apps' },
-                });
-                return;
-              }
-              if (app.id === 'optn.wallet.nostr-chat') {
-                navigate('/chat', { state: { returnTo: '/apps' } });
-                return;
-              }
-              if (app.name.toLowerCase().includes('paryonusd')) {
-                navigate('/paryon', {
-                  state: { returnTo: '/apps' },
-                });
-                return;
-              }
-              if (
-                app.id === 'optn.builtin.paper-wallet-sweep:paperWalletSweepApp'
-              ) {
-                navigate('/paper-wallet-sweep', {
-                  state: { returnTo: '/apps' },
-                });
-                return;
-              }
-              navigate(`/apps/${app.id}`, {
-                state: { returnTo: '/apps' },
-              });
-            }
-      }
-      icon={
-        app.id === 'optn.builtin.cauldron:cauldronSwapApp' ||
-        app.id === 'optn.builtin.events:airdropsApp' ||
-        app.id === 'optn.wallet.contracts' ||
-        app.id === 'optn.wallet.quantumroot' ||
-        app.id === 'optn.wallet.cashfusion' ||
-        app.id === 'optn.wallet.nostr-chat' ||
-        app.id === 'optn.builtin.fundme:fundmeApp' ? (
-          <div
-            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-2xl border border-[var(--wallet-border)] bg-[color-mix(in_oklab,var(--wallet-surface-strong)_72%,transparent)] ${getAppIconFrame(app)}`}
-          >
-            {app.id === 'optn.wallet.nostr-chat' ? (
-              <MdChatBubbleOutline className="text-xl" aria-hidden="true" />
-            ) : (
-              <RemoteImg
-                src={app.icon}
-                alt={app.name}
-                className="h-full w-full object-contain p-1"
+        }
+        icon={
+          app.id === 'optn.builtin.cauldron:cauldronSwapApp' ||
+          app.id === 'optn.builtin.events:airdropsApp' ||
+          app.id === 'optn.wallet.contracts' ||
+          app.id === 'optn.wallet.quantumroot' ||
+          app.id === 'optn.wallet.cashfusion' ||
+          app.id === 'optn.wallet.nostr-chat' ||
+          app.id === 'optn.builtin.fundme:fundmeApp' ? (
+            <div
+              className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-2xl border border-[var(--wallet-border)] bg-[color-mix(in_oklab,var(--wallet-surface-strong)_72%,transparent)] ${getAppIconFrame(app)}`}
+            >
+              {app.id === 'optn.wallet.nostr-chat' ? (
+                <MdChatBubbleOutline className="text-xl" aria-hidden="true" />
+              ) : (
+                <RemoteImg
+                  src={app.icon}
+                  alt={app.name}
+                  className="h-full w-full object-contain p-1"
+                />
+              )}
+            </div>
+          ) : (
+            <div
+              className={`flex h-8 w-8 items-center justify-center rounded-2xl ${getAppIconFrame(app)}`}
+            >
+              <TokenAvatar
+                iconUri={app.icon}
+                name={app.name}
+                sizeClassName="h-8 w-8"
               />
-            )}
-          </div>
-        ) : (
-          <div
-            className={`flex h-8 w-8 items-center justify-center rounded-2xl ${getAppIconFrame(app)}`}
-          >
-            <TokenAvatar
-              iconUri={app.icon}
-              name={app.name}
-              sizeClassName="h-8 w-8"
-            />
-          </div>
-        )
-      }
-    />
-  );
+            </div>
+          )
+        }
+      />
+    );
   return (
     <WalletScreen maxWidthClassName="max-w-md">
       <div className="flex h-full min-h-0 flex-col gap-4">

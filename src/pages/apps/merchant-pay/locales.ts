@@ -57,7 +57,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Waiting for buyer',
     'module.waitingBuyerMessage': 'Waiting for {amount}.',
     'module.scanProposalDescription':
-      'Scan this transaction proposal with OPTN Wallet. The merchant has prepared the Cauldron LP inputs; the buyer adds BCH inputs and change, signs, and broadcasts one transaction that delivers {symbol} directly to the merchant.',
+      'Scan this transaction proposal with OPTN Wallet. The merchant has prepared the DEX LP inputs; the buyer adds BCH inputs and change, signs, and broadcasts one transaction that delivers {symbol} directly to the merchant.',
     'module.showQr': 'Show QR code',
     'module.requestExpired':
       'The exchange quote expired. The payment amount is still {amount}.',
@@ -84,6 +84,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': 'Merchant receives: {amount}',
     'details.currentBchEstimate': 'Current BCH estimate: {amount}',
     'details.maximumBchRouteSupply': 'Maximum BCH route supply: {amount}',
+    'details.dexProtocolFee': 'Additional DEX protocol fee: {amount}',
     'details.quoteProtection': 'Quote protection: {percent}',
     'details.lpPoolInputsPrepared': 'LP pool inputs prepared: {count}',
     'details.quoteExpiresIn': 'Quote expires in: {duration}',
@@ -143,7 +144,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Esperando al comprador',
     'module.waitingBuyerMessage': 'Esperando {amount}.',
     'module.scanProposalDescription':
-      'Escanea esta propuesta de transacción con OPTN Wallet. El comercio ha preparado las entradas LP de Cauldron; el comprador añade entradas BCH y cambio, firma y transmite una transacción que entrega {symbol} directamente al comercio.',
+      'Escanea esta propuesta de transacción con OPTN Wallet. El comercio ha preparado las entradas LP de DEX; el comprador añade entradas BCH y cambio, firma y transmite una transacción que entrega {symbol} directamente al comercio.',
     'module.showQr': 'Mostrar código QR',
     'module.requestExpired':
       'La cotización ha caducado; el importe sigue siendo {amount}.',
@@ -173,6 +174,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.currentBchEstimate': 'Estimación actual de BCH: {amount}',
     'details.maximumBchRouteSupply':
       'Suministro máximo de BCH de la ruta: {amount}',
+    'details.dexProtocolFee': 'Comisión adicional del protocolo DEX: {amount}',
     'details.quoteProtection': 'Protección de cotización: {percent}',
     'details.lpPoolInputsPrepared': 'Entradas de pools LP preparadas: {count}',
     'details.quoteExpiresIn': 'La cotización caduca en: {duration}',
@@ -231,7 +233,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Aguardando o comprador',
     'module.waitingBuyerMessage': 'Aguardando {amount}.',
     'module.scanProposalDescription':
-      'Escaneie esta proposta de transação com a OPTN Wallet. O comerciante preparou as entradas LP do Cauldron; o comprador adiciona entradas BCH e troco, assina e transmite uma transação que entrega {symbol} diretamente ao comerciante.',
+      'Escaneie esta proposta de transação com a OPTN Wallet. O comerciante preparou as entradas LP do DEX; o comprador adiciona entradas BCH e troco, assina e transmite uma transação que entrega {symbol} diretamente ao comerciante.',
     'module.showQr': 'Mostrar código QR',
     'module.requestExpired':
       'A cotação expirou; o valor do pagamento continua sendo {amount}.',
@@ -261,6 +263,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': 'Comerciante recebe: {amount}',
     'details.currentBchEstimate': 'Estimativa atual de BCH: {amount}',
     'details.maximumBchRouteSupply': 'Oferta máxima de BCH da rota: {amount}',
+    'details.dexProtocolFee': 'Taxa adicional do protocolo DEX: {amount}',
     'details.quoteProtection': 'Proteção da cotação: {percent}',
     'details.lpPoolInputsPrepared': 'Entradas de pools LP preparadas: {count}',
     'details.quoteExpiresIn': 'A cotação expira em: {duration}',
@@ -313,7 +316,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': '等待买方',
     'module.waitingBuyerMessage': '正在等待 {amount}。',
     'module.scanProposalDescription':
-      '使用 OPTN Wallet 扫描此交易提案。商户已准备 Cauldron LP 输入；买方添加 BCH 输入和找零，签名并广播一笔直接向商户支付 {symbol} 的交易。',
+      '使用 OPTN Wallet 扫描此交易提案。商户已准备 DEX LP 输入；买方添加 BCH 输入和找零，签名并广播一笔直接向商户支付 {symbol} 的交易。',
     'module.showQr': '显示二维码',
     'module.requestExpired': '报价已过期；支付金额仍为 {amount}。',
     'module.share': '分享',
@@ -338,6 +341,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': '商户接收：{amount}',
     'details.currentBchEstimate': '当前 BCH 估算：{amount}',
     'details.maximumBchRouteSupply': '路线最大 BCH 供应：{amount}',
+    'details.dexProtocolFee': '额外 DEX 协议费: {amount}',
     'details.quoteProtection': '报价保护：{percent}',
     'details.lpPoolInputsPrepared': '已准备 LP 池输入：{count}',
     'details.quoteExpiresIn': '报价将在以下时间后过期：{duration}',
@@ -390,7 +394,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': '等待買方',
     'module.waitingBuyerMessage': '正在等待 {amount}。',
     'module.scanProposalDescription':
-      '使用 OPTN Wallet 掃描此交易提案。商戶已準備 Cauldron LP 輸入；買方新增 BCH 輸入和找零，簽署並廣播一筆直接向商戶支付 {symbol} 的交易。',
+      '使用 OPTN Wallet 掃描此交易提案。商戶已準備 DEX LP 輸入；買方新增 BCH 輸入和找零，簽署並廣播一筆直接向商戶支付 {symbol} 的交易。',
     'module.showQr': '顯示 QR 碼',
     'module.requestExpired': '報價已過期；付款金額仍為 {amount}。',
     'module.share': '分享',
@@ -415,6 +419,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': '商戶接收：{amount}',
     'details.currentBchEstimate': '目前 BCH 估算：{amount}',
     'details.maximumBchRouteSupply': '路線最大 BCH 供應：{amount}',
+    'details.dexProtocolFee': '額外 DEX 協議費: {amount}',
     'details.quoteProtection': '報價保護：{percent}',
     'details.lpPoolInputsPrepared': '已準備 LP 池輸入：{count}',
     'details.quoteExpiresIn': '報價將在以下時間後過期：{duration}',
@@ -472,7 +477,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Đang chờ người mua',
     'module.waitingBuyerMessage': 'Đang chờ {amount}.',
     'module.scanProposalDescription':
-      'Quét đề xuất giao dịch này bằng OPTN Wallet. Người bán đã chuẩn bị đầu vào LP Cauldron; người mua thêm đầu vào BCH và tiền thừa, ký và phát giao dịch để chuyển {symbol} trực tiếp cho người bán.',
+      'Quét đề xuất giao dịch này bằng OPTN Wallet. Người bán đã chuẩn bị đầu vào LP DEX; người mua thêm đầu vào BCH và tiền thừa, ký và phát giao dịch để chuyển {symbol} trực tiếp cho người bán.',
     'module.showQr': 'Hiện mã QR',
     'module.requestExpired':
       'Báo giá đã hết hạn; số tiền thanh toán vẫn là {amount}.',
@@ -500,6 +505,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.currentBchEstimate': 'Ước tính BCH hiện tại: {amount}',
     'details.maximumBchRouteSupply':
       'Nguồn cung BCH tối đa của tuyến: {amount}',
+    'details.dexProtocolFee': 'Phí giao thức DEX bổ sung: {amount}',
     'details.quoteProtection': 'Bảo vệ báo giá: {percent}',
     'details.lpPoolInputsPrepared': 'Đầu vào pool LP đã chuẩn bị: {count}',
     'details.quoteExpiresIn': 'Báo giá hết hạn sau: {duration}',
@@ -557,7 +563,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'بانتظار المشتري',
     'module.waitingBuyerMessage': 'في انتظار {amount}.',
     'module.scanProposalDescription':
-      'امسح اقتراح المعاملة هذا باستخدام OPTN Wallet. أعدّ التاجر مدخلات مجمع Cauldron؛ يضيف المشتري مدخلات BCH والباقي، ثم يوقّع ويبث معاملة واحدة تسلّم {symbol} مباشرة إلى التاجر.',
+      'امسح اقتراح المعاملة هذا باستخدام OPTN Wallet. أعدّ التاجر مدخلات مجمع DEX؛ يضيف المشتري مدخلات BCH والباقي، ثم يوقّع ويبث معاملة واحدة تسلّم {symbol} مباشرة إلى التاجر.',
     'module.showQr': 'إظهار رمز QR',
     'module.requestExpired': 'انتهت صلاحية السعر؛ وما زال مبلغ الدفع {amount}.',
     'module.share': 'مشاركة',
@@ -583,6 +589,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': 'يستلم التاجر: {amount}',
     'details.currentBchEstimate': 'تقدير BCH الحالي: {amount}',
     'details.maximumBchRouteSupply': 'الحد الأقصى لإمداد BCH للمسار: {amount}',
+    'details.dexProtocolFee': 'رسوم بروتوكول DEX الإضافية: {amount}',
     'details.quoteProtection': 'حماية التسعيرة: {percent}',
     'details.lpPoolInputsPrepared': 'مدخلات مجمع LP المعدة: {count}',
     'details.quoteExpiresIn': 'تنتهي التسعيرة خلال: {duration}',
@@ -641,7 +648,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'En attente de l’acheteur',
     'module.waitingBuyerMessage': 'En attente de {amount}.',
     'module.scanProposalDescription':
-      'Scannez cette proposition de transaction avec OPTN Wallet. Le marchand a préparé les entrées LP Cauldron ; l’acheteur ajoute les entrées BCH et la monnaie, signe et diffuse une transaction qui remet {symbol} directement au marchand.',
+      'Scannez cette proposition de transaction avec OPTN Wallet. Le marchand a préparé les entrées LP DEX ; l’acheteur ajoute les entrées BCH et la monnaie, signe et diffuse une transaction qui remet {symbol} directement au marchand.',
     'module.showQr': 'Afficher le code QR',
     'module.requestExpired':
       'Le cours a expiré ; le montant du paiement reste {amount}.',
@@ -672,6 +679,8 @@ const messages: AddonModuleLocaleMessages = {
     'details.currentBchEstimate': 'Estimation BCH actuelle : {amount}',
     'details.maximumBchRouteSupply':
       'Offre BCH maximale de la route : {amount}',
+    'details.dexProtocolFee':
+      'Frais supplémentaires de protocole du DEX: {amount}',
     'details.quoteProtection': 'Protection du devis : {percent}',
     'details.lpPoolInputsPrepared': 'Entrées de pool LP préparées : {count}',
     'details.quoteExpiresIn': 'Le devis expire dans : {duration}',
@@ -730,7 +739,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': '구매자 대기 중',
     'module.waitingBuyerMessage': '{amount}을(를) 기다리는 중입니다.',
     'module.scanProposalDescription':
-      'OPTN Wallet으로 이 거래 제안을 스캔하세요. 가맹점이 Cauldron LP 입력을 준비했으며, 구매자는 BCH 입력과 잔돈을 추가하고 서명한 뒤 {symbol}을 가맹점에 직접 전달하는 거래 하나를 브로드캐스트합니다.',
+      'OPTN Wallet으로 이 거래 제안을 스캔하세요. 가맹점이 DEX LP 입력을 준비했으며, 구매자는 BCH 입력과 잔돈을 추가하고 서명한 뒤 {symbol}을 가맹점에 직접 전달하는 거래 하나를 브로드캐스트합니다.',
     'module.showQr': 'QR 코드 표시',
     'module.requestExpired':
       '환율이 만료되었습니다. 결제 금액은 여전히 {amount}입니다.',
@@ -757,6 +766,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': '가맹점 수령: {amount}',
     'details.currentBchEstimate': '현재 BCH 예상액: {amount}',
     'details.maximumBchRouteSupply': '경로 최대 BCH 공급량: {amount}',
+    'details.dexProtocolFee': '추가 DEX 프로토콜 수수료: {amount}',
     'details.quoteProtection': '견적 보호: {percent}',
     'details.lpPoolInputsPrepared': '준비된 LP 풀 입력: {count}',
     'details.quoteExpiresIn': '견적 만료까지: {duration}',
@@ -815,7 +825,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': '購入者を待っています',
     'module.waitingBuyerMessage': '{amount} を待っています。',
     'module.scanProposalDescription':
-      'OPTN Walletでこの取引提案をスキャンしてください。加盟店はCauldron LP入力を準備済みです。購入者はBCH入力とおつりを追加し、署名して、{symbol}を加盟店へ直接届ける1件の取引をブロードキャストします。',
+      'OPTN Walletでこの取引提案をスキャンしてください。加盟店はDEX LP入力を準備済みです。購入者はBCH入力とおつりを追加し、署名して、{symbol}を加盟店へ直接届ける1件の取引をブロードキャストします。',
     'module.showQr': 'QRコードを表示',
     'module.requestExpired':
       '見積もりの期限が切れました。支払い金額は {amount} のままです。',
@@ -843,6 +853,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': '加盟店の受取額: {amount}',
     'details.currentBchEstimate': '現在のBCH見積もり: {amount}',
     'details.maximumBchRouteSupply': 'ルートの最大BCH供給量: {amount}',
+    'details.dexProtocolFee': '追加のDEXプロトコル手数料: {amount}',
     'details.quoteProtection': '見積もり保護: {percent}',
     'details.lpPoolInputsPrepared': '準備済みLPプール入力: {count}',
     'details.quoteExpiresIn': '見積もりの有効期限まで: {duration}',
@@ -901,7 +912,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Ожидание покупателя',
     'module.waitingBuyerMessage': 'Ожидание {amount}.',
     'module.scanProposalDescription':
-      'Отсканируйте это предложение транзакции в OPTN Wallet. Продавец подготовил входы LP Cauldron; покупатель добавляет входы BCH и сдачу, подписывает и отправляет одну транзакцию, которая напрямую передаёт продавцу {symbol}.',
+      'Отсканируйте это предложение транзакции в OPTN Wallet. Продавец подготовил входы LP DEX; покупатель добавляет входы BCH и сдачу, подписывает и отправляет одну транзакцию, которая напрямую передаёт продавцу {symbol}.',
     'module.showQr': 'Показать QR-код',
     'module.requestExpired':
       'Срок котировки истёк; сумма платежа по-прежнему составляет {amount}.',
@@ -929,6 +940,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.currentBchEstimate': 'Текущая оценка BCH: {amount}',
     'details.maximumBchRouteSupply':
       'Максимальное предложение BCH маршрута: {amount}',
+    'details.dexProtocolFee': 'Дополнительная комиссия протокола DEX: {amount}',
     'details.quoteProtection': 'Защита котировки: {percent}',
     'details.lpPoolInputsPrepared': 'Подготовлено входов LP-пула: {count}',
     'details.quoteExpiresIn': 'Котировка истекает через: {duration}',
@@ -987,7 +999,7 @@ const messages: AddonModuleLocaleMessages = {
     'module.waitingBuyerTitle': 'Ana jiran mai siya',
     'module.waitingBuyerMessage': 'Ana jiran {amount}.',
     'module.scanProposalDescription':
-      'Duba wannan shawarar ciniki da OPTN Wallet. Mai siyarwa ya shirya abubuwan shigar Cauldron LP; mai siya ya ƙara BCH inputs da canji, ya sa hannu, sannan ya watsa ciniki guda da ke aika {symbol} kai tsaye ga mai siyarwa.',
+      'Duba wannan shawarar ciniki da OPTN Wallet. Mai siyarwa ya shirya abubuwan shigar DEX LP; mai siya ya ƙara BCH inputs da canji, ya sa hannu, sannan ya watsa ciniki guda da ke aika {symbol} kai tsaye ga mai siyarwa.',
     'module.showQr': 'Nuna QR code',
     'module.requestExpired':
       'Farashin ya ƙare; adadin biyan har yanzu {amount} ne.',
@@ -1014,6 +1026,7 @@ const messages: AddonModuleLocaleMessages = {
     'details.merchantReceives': 'Mai siyarwa zai karɓa: {amount}',
     'details.currentBchEstimate': 'Kiyasin BCH na yanzu: {amount}',
     'details.maximumBchRouteSupply': 'Matsakaicin BCH na hanyar: {amount}',
+    'details.dexProtocolFee': 'Ƙarin kuɗin ƙa’idar DEX: {amount}',
     'details.quoteProtection': 'Kariyar farashi: {percent}',
     'details.lpPoolInputsPrepared': 'Abubuwan shigar LP da aka shirya: {count}',
     'details.quoteExpiresIn': 'Farashin zai ƙare cikin: {duration}',

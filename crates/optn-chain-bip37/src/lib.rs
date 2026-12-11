@@ -1505,8 +1505,10 @@ pub async fn relay_tx_on_stream<S: AsyncReadExt + AsyncWriteExt + Unpin>(
             let (cmd, payload) = read_message(stream, magic, io_timeout).await?;
             match cmd.as_str() {
                 "getdata" if !transferred && inventory_contains_tx(&payload, &txid)? => {
+                    let message = encode_message(magic, "tx", raw_tx);
+                    optn_runtime::tx_broadcast::authorize_broadcast_write()?;
                     stream
-                        .write_all(&encode_message(magic, "tx", raw_tx))
+                        .write_all(&message)
                         .await
                         .map_err(|e| format!("tx send failed: {e}"))?;
                     transferred = true;

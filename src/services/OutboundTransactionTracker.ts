@@ -34,6 +34,8 @@ export type OutboundTransactionRecord = {
    * before route metadata existed; an absent value means `default`.
    */
   privacyRoute?: OutboundPrivacyRoute;
+  /** A reviewed payment may only be observed during automatic recovery. */
+  requiresAuthorization?: boolean;
   recipientSummary?: string | null;
   amountSummary?: string | null;
   sessionTopic?: string | null;
@@ -70,6 +72,8 @@ type TrackAttemptArgs = {
   source: string;
   sourceLabel?: string | null;
   privacyRoute?: OutboundPrivacyRoute;
+  /** A reviewed payment may only be observed during automatic recovery. */
+  requiresAuthorization?: boolean;
   recipientSummary?: string | null;
   amountSummary?: string | null;
   sessionTopic?: string | null;
@@ -319,6 +323,9 @@ const OutboundTransactionTracker = {
       rawTx: args.rawTx,
       walletId: args.walletId,
       source: existing?.source ?? args.source,
+      ...(existing?.requiresAuthorization || args.requiresAuthorization
+        ? { requiresAuthorization: true }
+        : {}),
       sourceLabel: existing?.sourceLabel ?? args.sourceLabel ?? null,
       ...(existing?.privacyRoute || args.privacyRoute
         ? {
@@ -478,6 +485,8 @@ const OutboundTransactionTracker = {
     // Tor-only transactions have their own native relay path. Sending one
     // through the ordinary transaction manager would link the Fusion to the
     // wallet's normal network identity.
+    if (record.requiresAuthorization || record.sourceLabel === 'Merchant Pay')
+      return false;
     if (record.privacyRoute === 'tor-only') return false;
     if (record.state !== 'submitted') return false;
     const baseline = record.lastCheckedAt ?? record.updatedAt;

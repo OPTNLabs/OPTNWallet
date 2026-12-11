@@ -1,8 +1,10 @@
+import { readGuanacoPools } from './guanaco';
 import { Network } from '../../state/slices/networkSlice';
 import { getCauldronApiBaseUrl } from './config';
 import type {
   CauldronActivePoolRecord,
   CauldronAggregatedApyResponse,
+  CauldronPool,
   CauldronPoolHistoryEntry,
   CauldronPoolHistoryResponse,
   CauldronTokenListItemCached,
@@ -89,11 +91,38 @@ function fetchJsonCached<T>(key: string, url: string): Promise<T> {
   return promise;
 }
 
+// Each instance reads the same public mainnet endpoint. Share in-flight
+// requests across preflight, swap, and wallet-position discovery.
+let guanacoSnapshot:
+  | { expiresAt: number; pools: Promise<CauldronPool[]> }
+  | undefined;
+
 export function clearCauldronApiCache(): void {
   cauldronRequestCache.clear();
+  guanacoSnapshot = undefined;
 }
 
 export class CauldronApiClient {
+  listGuanacoPools(): Promise<CauldronPool[]> {
+    if (this.network !== Network.MAINNET) return Promise.resolve([]);
+    if (guanacoSnapshot && guanacoSnapshot.expiresAt > Date.now())
+      return guanacoSnapshot.pools;
+
+    const pools = readGuanacoPools().then(
+      (result) => {
+        if (guanacoSnapshot?.pools === pools)
+          guanacoSnapshot.expiresAt = Date.now() + CAULDRON_API_CACHE_TTL_MS;
+        return result;
+      },
+      (error) => {
+        if (guanacoSnapshot?.pools === pools) guanacoSnapshot = undefined;
+        throw error;
+      }
+    );
+    guanacoSnapshot = { expiresAt: Infinity, pools };
+    return pools;
+  }
+
   constructor(
     readonly network: Network,
     readonly baseUrl = getCauldronApiBaseUrl(network)
