@@ -1,3 +1,10 @@
+export type BroadcastAuthorization = {
+  check: () => void;
+  expiresAt?: number;
+};
+
+export class BroadcastNotSubmitted extends Error {}
+
 export type BroadcastFailureInfo = {
   ambiguous: boolean;
   userMessage: string;

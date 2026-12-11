@@ -1,3 +1,4 @@
+import { getGuanacoApiBaseUrl } from './config';
 import { binToHex, encodeDataPush, hash256, hexToBin } from '@bitauth/libauth';
 import type { CauldronPool, CauldronPoolTrade } from './types';
 
@@ -111,9 +112,9 @@ export async function readGuanacoPools(
   let snapshot: string | undefined;
   let total: number | undefined;
   const controller = new AbortController();
-  const timeoutId = globalThis.setTimeout(() => controller.abort(), 10000);
-  let pages = 0;
+  const timeout = setTimeout(() => controller.abort(), 10000);
   try {
+    let pages = 0;
     do {
       // Allow partial pages, but never follow thousands of short pages.
       if (++pages > 40) throw new Error('Guanaco pagination limit exceeded');
@@ -124,11 +125,14 @@ export async function readGuanacoPools(
       });
       if (category) query.set('category', category);
       if (snapshot) query.set('snapshot', snapshot);
-      const response = await fetch('https://api.guanaco.fi/v1/pools?' + query, {
-        signal: controller.signal,
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      });
+      const response = await fetch(
+        getGuanacoApiBaseUrl() + '/v1/pools?' + query,
+        {
+          signal: controller.signal,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        }
+      );
       if (response.status === 409 && snapshot && !restarted) {
         // A new block can invalidate the cursor between pages. Never mix snapshots.
         restarted = true;
@@ -204,6 +208,6 @@ export async function readGuanacoPools(
     } while (pools.length !== total);
     return pools;
   } finally {
-    globalThis.clearTimeout(timeoutId);
+    clearTimeout(timeout);
   }
 }

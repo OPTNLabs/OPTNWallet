@@ -8,6 +8,8 @@ import {
   buildCauldronPoolWithdrawRequest,
   extractCauldronPoolV0ParametersFromUnlockingBytecode,
   buildCauldronPoolV0ExchangeUnlockingBytecode,
+  analyzeCauldronDirectionLiquidity,
+  fetchNormalizedCauldronPools,
   planAggregatedTradeForTargetSupply,
   planAggregatedTradeForTargetDemand,
   planMerchantTradeForTargetSupply,
@@ -177,6 +179,15 @@ it('builds creation and owner withdrawal templates for every tier', () => {
         recipientAddress: address,
       })
     ).toThrow('pool contract');
+    const small = buildCauldronPoolWithdrawRequest({
+      pool: { ...p, output: { ...p.output, amountSatoshis: 1000n } },
+      ownerInput: funding,
+      recipientAddress: address,
+    });
+    expect(small.settlementOutputs[0].valueSatoshis).toBe(1000n);
+    expect(small.settlementOutputs[1].valueSatoshis).toBe(
+      BigInt(funding.utxo.amount) - small.estimatedFeeSatoshis
+    );
     expect(withdraw.sourceOutputs[0].lockingBytecode).toEqual(
       built.poolOutput.lockingBytecode
     );
@@ -343,4 +354,37 @@ it('rejects quotes that would overflow the successor CashToken reserve', () => {
   const pair = createCauldronPoolPair(p, token, 'bch');
   expect(calcCauldronTradeWithTargetSupply(pair, 1000000000000000n)).toBeNull();
   expect(calcCauldronTradeWithTargetDemand(pair, 10000n)).toBeNull();
+});
+
+it('finds the largest executable token sale even if fees prevent reaching the reserve floor', () => {
+  const p = pool(1, 0);
+  const liquidity = analyzeCauldronDirectionLiquidity([p], token, 'bch');
+  const pair = createCauldronPoolPair(p, token, 'bch');
+  expect(liquidity.maxSupply).toBeGreaterThan(0n);
+  expect(
+    calcCauldronTradeWithTargetDemand(pair, liquidity.maxDemand)?.supply
+  ).toBe(liquidity.maxSupply);
+  expect(
+    calcCauldronTradeWithTargetDemand(pair, liquidity.maxDemand + 1n)
+  ).toBeNull();
+});
+it('rejects a dust successor while allowing a larger swap from the same pool', () => {
+  const p = pool(1, 0);
+  p.output.amountSatoshis = 546n;
+  const pair = createCauldronPoolPair(p, 'bch', token);
+  expect(calcCauldronTradeWithTargetSupply(pair, 1n)).toBeNull();
+  expect(calcCauldronTradeWithTargetSupply(pair, 300n)).not.toBeNull();
+});
+
+it('propagates the only indexer failure on chipnet and preserves partial discovery on mainnet', async () => {
+  const client = {
+    listActivePools: vi.fn().mockRejectedValue(new Error('indexer offline')),
+    listGuanacoPools: vi.fn().mockResolvedValue([]),
+  } as unknown as CauldronApiClient;
+  await expect(
+    fetchNormalizedCauldronPools(Network.CHIPNET, client, token)
+  ).rejects.toThrow('indexer offline');
+  await expect(
+    fetchNormalizedCauldronPools(Network.MAINNET, client, token)
+  ).resolves.toEqual([]);
 });

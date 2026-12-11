@@ -405,7 +405,22 @@ export function analyzeCauldronDirectionLiquidity(
       const pair = createCauldronPoolPair(pool, supplyTokenId, demandTokenId);
       const poolMaxDemand = pair.reserveB - pair.minReserveB;
       if (poolMaxDemand <= 0n) continue;
-      const trade = calcCauldronTradeWithTargetDemand(pair, poolMaxDemand);
+      let trade = calcCauldronTradeWithTargetDemand(pair, poolMaxDemand);
+      if (!trade && pair.feeLevel !== undefined) {
+        // Near the reserve floor the fee or input limit can make the nominal maximum unreachable.
+        let low = 1n;
+        let high = poolMaxDemand - 1n;
+        while (low <= high) {
+          const demand = (low + high) / 2n;
+          const candidate = calcCauldronTradeWithTargetDemand(pair, demand);
+          if (candidate) {
+            trade = candidate;
+            low = demand + 1n;
+          } else {
+            high = demand - 1n;
+          }
+        }
+      }
       if (!trade || trade.supply <= 0n || trade.demand <= 0n) continue;
       executablePoolCount += 1;
       maxSupply += trade.supply;
@@ -1021,7 +1036,11 @@ export async function fetchNormalizedCauldronPools(
     client.listGuanacoPools?.() ?? Promise.resolve([]),
     client.listActivePools({ tokenId }),
   ]);
-  if (g.status === 'rejected' && c.status === 'rejected') throw c.reason;
+  if (
+    (network !== Network.MAINNET || g.status === 'rejected') &&
+    c.status === 'rejected'
+  )
+    throw c.reason;
   const rows = c.status === 'fulfilled' ? c.value : [];
   return [
     ...(g.status === 'fulfilled'

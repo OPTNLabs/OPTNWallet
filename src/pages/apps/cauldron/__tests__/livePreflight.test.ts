@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { Network } from '../../../../state/slices/networkSlice';
 import {
   buildCauldronPoolV0LockingBytecode,
+  fetchNormalizedCauldronPools,
+  type CauldronPool,
   getCauldronSubscriptionService,
 } from '../../../../services/cauldron';
 import {
@@ -21,6 +23,62 @@ const mockedGetCauldronSubscriptionService = vi.mocked(
 );
 
 describe('Cauldron live preflight helpers', () => {
+  it('retains the indexed pools when an empty live subscription finishes later', async () => {
+    vi.useFakeTimers();
+    try {
+      const tokenId = 'ab'.repeat(32);
+      const pool: CauldronPool = {
+        version: 'guanaco-v1',
+        parameters: { withdrawPublicKeyHash: new Uint8Array(20) },
+        txHash: 'cd'.repeat(32),
+        outputIndex: 0,
+        output: {
+          amountSatoshis: 1000n,
+          tokenAmount: 50n,
+          tokenCategory: tokenId,
+          lockingBytecode: new Uint8Array(),
+        },
+      };
+      vi.mocked(fetchNormalizedCauldronPools).mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve([pool]), 4000))
+      );
+      mockedGetCauldronSubscriptionService.mockReturnValue({
+        subscribe: () =>
+          new Promise((resolve) =>
+            setTimeout(() => resolve(async () => {}), 5000)
+          ),
+      } as never);
+      const result = fetchCurrentCauldronPools({
+        network: Network.MAINNET,
+        tokenId,
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await result).toEqual([pool]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bounds the optional wait for an indexer that never responds', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetchNormalizedCauldronPools).mockImplementationOnce(
+        () => new Promise(() => {})
+      );
+      mockedGetCauldronSubscriptionService.mockReturnValue({
+        subscribe: async () => async () => {},
+      } as never);
+      const result = fetchCurrentCauldronPools({
+        network: Network.MAINNET,
+        tokenId: 'ab'.repeat(32),
+      });
+      await vi.advanceTimersByTimeAsync(3500);
+      expect(await result).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('uses the live Cauldron snapshot to resolve exact quoted outpoints', async () => {
     const withdrawPublicKeyHash = new Uint8Array(20);
     const tokenId = 'ab'.repeat(32);

@@ -194,6 +194,8 @@ describe('cauldron preflight helpers', () => {
       },
     });
 
+    reviewedPool.output.tokenCategory =
+      reviewedPool.output.tokenCategory.toUpperCase();
     const sdk: ChaingraphSdk = {
       chain: {
         queryUnspentByLockingBytecode: async () => ({
@@ -264,6 +266,19 @@ describe('cauldron preflight helpers', () => {
       expect(result).toEqual({ missingQuotedPoolCount: 1, resolvedPools: [] });
     }
   );
+
+  it('distinguishes a failed chain query from a spent pool', async () => {
+    const sdk = {
+      chain: {
+        queryUnspentByLockingBytecode: async () => ({
+          errors: ['Unavailable'],
+        }),
+      },
+    };
+    await expect(
+      fetchCurrentQuotedPoolsFromChain({ sdk, quotedPools: [makePool()] })
+    ).rejects.toThrow('could not verify');
+  });
 
   it('reports quoted pools that are no longer present on chain', async () => {
     const reviewedPool = makePool({

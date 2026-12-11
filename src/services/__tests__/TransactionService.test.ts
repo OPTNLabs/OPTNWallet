@@ -174,7 +174,7 @@ describe('TransactionService.sendTransaction', () => {
     });
 
     expect(result.errorMessage).toContain('insufficient fee');
-    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 42);
+    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 42, undefined);
     expect(holdMocks.invoke).toHaveBeenCalledWith('optn_coin_holds', {
       walletId: 42,
     });
@@ -199,17 +199,25 @@ describe('TransactionService.sendTransaction', () => {
     const { default: TransactionService } = await import(
       '../TransactionService'
     );
-    const result = await TransactionService.sendTransaction(RAW_TX, [
-      {
-        tx_hash: 'new-input',
-        tx_pos: 1,
-        address: 'bchtest:qnew',
-        value: 50_000,
-      } as never,
-    ]);
+    const assertAuthorized = vi.fn();
+    const result = await TransactionService.sendTransaction(
+      RAW_TX,
+      [
+        {
+          tx_hash: 'new-input',
+          tx_pos: 1,
+          address: 'bchtest:qnew',
+          value: 50_000,
+        } as never,
+      ],
+      { assertAuthorized, expiresAt: 12345 }
+    );
 
     expect(result.txid).toBe('new-txid');
-    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 11);
+    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 11, {
+      check: assertAuthorized,
+      expiresAt: 12345,
+    });
   });
 
   it('keeps the send lock when the new transaction reuses a reserved input', async () => {
@@ -264,7 +272,7 @@ describe('TransactionService.sendTransaction', () => {
     ]);
 
     expect(result.txid).toBe('new-txid');
-    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 11);
+    expect(sendTransactionMock).toHaveBeenCalledWith(RAW_TX, 11, undefined);
   });
 
   it('releases only explicitly selected multisig locks in their wallet scope', async () => {

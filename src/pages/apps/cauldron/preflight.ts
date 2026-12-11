@@ -1,3 +1,4 @@
+import { withTimeout } from '../../../services/cauldron/withTimeout';
 import { binToHex, hexToBin } from '@bitauth/libauth';
 
 import type { AddonSDK } from '../../../services/AddonsSDK';
@@ -138,9 +139,15 @@ async function queryPoolsForTokenId(
       lockingBytecodeHex,
       tokenId
     );
-    const rows = Array.isArray(response?.data?.output)
-      ? (response.data.output as CauldronActivePoolRow[])
-      : [];
+    if (
+      !Array.isArray(response?.data?.output) ||
+      (Array.isArray(response.errors) && response.errors.length)
+    ) {
+      throw new Error(
+        'The chain service could not verify the current pool outputs.'
+      );
+    }
+    const rows = response.data.output as CauldronActivePoolRow[];
     if (!clientCache.has(cacheKey) && clientCache.size >= 512) {
       const oldest = clientCache.keys().next();
       if (!oldest.done) clientCache.delete(oldest.value);
@@ -183,7 +190,7 @@ async function resolvePoolsAgainstChain(args: {
       const rows = await queryPoolsForTokenId(
         sdk,
         binToHex(pool.output.lockingBytecode),
-        pool.output.tokenCategory,
+        pool.output.tokenCategory.toLowerCase(),
         forceRefresh
       );
       const outpointKey = getPoolOutpointKey(pool);
@@ -244,7 +251,7 @@ function rehydratePoolFromChainRow(
       row.category ??
       row.tokenCategory
   );
-  if (tokenCategory !== pool.output.tokenCategory) return null;
+  if (tokenCategory !== pool.output.tokenCategory.toLowerCase()) return null;
   if (
     row.nonfungible_token_capability != null ||
     row.nonfungible_token_commitment != null
@@ -351,7 +358,7 @@ export async function fetchCurrentLiquidityPoolsFromChain(args: {
     const rows = await queryPoolsForTokenId(
       sdk,
       binToHex(pool.output.lockingBytecode),
-      pool.output.tokenCategory,
+      pool.output.tokenCategory.toLowerCase(),
       forceRefresh
     );
     const exactRow = rows.find(
@@ -388,6 +395,7 @@ export async function fetchCurrentCauldronPools(args: {
 }): Promise<CauldronPool[]> {
   const service = getCauldronSubscriptionService(args.network);
   let livePools: CauldronPool[] = [];
+  const snapshotDeadline = Date.now() + 3500;
   const snapshot = fetchNormalizedCauldronPools(
     args.network,
     undefined,
@@ -412,7 +420,11 @@ export async function fetchCurrentCauldronPools(args: {
     if (unsubscribe) await unsubscribe();
   }
 
-  const indexed = await snapshot;
+  const indexed = await withTimeout(
+    snapshot,
+    Math.max(0, snapshotDeadline - Date.now()),
+    'DEX snapshot'
+  ).catch(() => []);
   if (!livePools.length) return indexed;
   return [
     ...indexed.filter((pool) => pool.version === 'guanaco-v1'),

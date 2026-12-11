@@ -1851,10 +1851,6 @@ export function buildCauldronPoolWithdrawRequest(params: {
     throw new Error('DEX pool withdrawal owner input must be BCH-only');
   }
 
-  const baseRecipientValue =
-    pool.output.amountSatoshis >= tokenOutputSatoshis
-      ? pool.output.amountSatoshis
-      : tokenOutputSatoshis;
   const ownerBchValue = parseSatoshis(
     ownerInput.utxo.amount ?? ownerInput.utxo.value
   );
@@ -1862,14 +1858,10 @@ export function buildCauldronPoolWithdrawRequest(params: {
   const buildOutputsForFee = (
     feeSatoshis: bigint
   ): CauldronSettlementOutput[] => {
-    const requiredFromOwner =
-      tokenOutputSatoshis > pool.output.amountSatoshis
-        ? tokenOutputSatoshis - pool.output.amountSatoshis
-        : 0n;
-    const recipientValue = baseRecipientValue - feeSatoshis;
-    if (recipientValue < tokenOutputSatoshis) {
-      throw new Error('DEX pool reserve is too small to withdraw after fee');
-    }
+    const afterFee = pool.output.amountSatoshis - feeSatoshis;
+    const recipientValue =
+      afterFee < tokenOutputSatoshis ? tokenOutputSatoshis : afterFee;
+    const requiredFromOwner = recipientValue - afterFee;
 
     const outputs: CauldronSettlementOutput[] = [
       buildCashAddressOutput(recipientAddress, recipientValue, {
@@ -1983,9 +1975,11 @@ export function buildCauldronPoolWithdrawRequest(params: {
 
 export async function signCauldronTradeRequest(
   walletId: number,
-  built: BuiltCauldronTradeRequest
+  built: BuiltCauldronTradeRequest,
+  assertAuthorized?: () => void
 ): Promise<string> {
   const adapter = await OptnWizardWalletAdapter.create(walletId);
+  assertAuthorized?.();
   const result = await adapter.signTransaction(built.signRequest);
   return result.signedTransaction;
 }
@@ -1994,13 +1988,20 @@ export async function signAndBroadcastCauldronTradeRequest(
   walletId: number,
   built: BuiltCauldronTradeRequest,
   options?: {
+    assertAuthorized?: () => void;
+    expiresAt?: number;
     sourceLabel?: string | null;
     recipientSummary?: string | null;
     amountSummary?: string | null;
     userPrompt?: string | null;
   }
 ) {
-  const signedTransaction = await signCauldronTradeRequest(walletId, built);
+  const signedTransaction = await signCauldronTradeRequest(
+    walletId,
+    built,
+    options?.assertAuthorized
+  );
+  options?.assertAuthorized?.();
   assertSignedTransactionFeeSufficiency({
     signedTransactionHex: signedTransaction,
     sourceOutputs: built.sourceOutputs,
@@ -2017,6 +2018,8 @@ export async function signAndBroadcastCauldronTradeRequest(
     built.walletInputs.map((input) => input.utxo),
     {
       source: 'cauldron',
+      expiresAt: options?.expiresAt,
+      assertAuthorized: options?.assertAuthorized,
       sourceLabel: options?.sourceLabel ?? 'DEX Swap',
       recipientSummary: options?.recipientSummary ?? null,
       amountSummary: options?.amountSummary ?? null,
@@ -2030,6 +2033,8 @@ export async function signAndBroadcastCauldronMerchantPaymentRequest(
   walletId: number,
   built: BuiltCauldronMerchantPaymentRequest,
   options?: {
+    assertAuthorized?: () => void;
+    expiresAt?: number;
     sourceLabel?: string | null;
     recipientSummary?: string | null;
     amountSummary?: string | null;
@@ -2042,6 +2047,8 @@ export async function signAndBroadcastCauldronMerchantPaymentRequest(
   // parent UTXO state instead of relying on the removed second settlement tx.
   await buildCauldronMerchantPaymentPsbt(built);
   return signAndBroadcastCauldronTradeRequest(walletId, built, {
+    expiresAt: options?.expiresAt,
+    assertAuthorized: options?.assertAuthorized,
     sourceLabel: options?.sourceLabel ?? 'Merchant Pay',
     recipientSummary: options?.recipientSummary ?? null,
     amountSummary: options?.amountSummary ?? null,
