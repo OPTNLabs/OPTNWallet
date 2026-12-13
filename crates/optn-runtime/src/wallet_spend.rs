@@ -456,6 +456,7 @@ mod tests {
                 epoch: status.epoch,
                 network: "chipnet".into(),
                 raw_hex: hex_lower(&raw),
+                expires_at_ms: None,
             };
             Self {
                 state,

@@ -18,8 +18,10 @@ the commit after it holds every change below.
 
 It requires `p256 0.13`, whose `elliptic-curve 0.13` brings `crypto-bigint
 0.5.5` (RUSTSEC-2026-0387, fixed only in `crypto-bigint >= 0.7.6`, which needs
-`elliptic-curve 0.14`). `openmls_basic_credential 0.6.0`, the latest on
-crates.io, still requires `p256 0.13`; `mdk-core 0.8.0` accepts only 0.5.
+`elliptic-curve 0.14`), and `ed25519-dalek 2`, which brings `curve25519-dalek
+4.x` (RUSTSEC-2026-0620, fixed only in `curve25519-dalek >= 5.1.0`).
+`openmls_basic_credential 0.6.0`, the latest on crates.io, still requires
+`p256 0.13`; `mdk-core 0.8.0` accepts only 0.5.
 Upstream moved it to p256 0.14 on GitHub (openmls/openmls#2249), and MDK pins a
 backport onto its OpenMLS 0.8 line (marmot-protocol/mdk#2597,
 erskingardner/openmls@94f57b829). See `vendor/openmls_rust_crypto-0.5.1/OPTN.md`,
@@ -54,7 +56,8 @@ and checks new P-256 and Ed25519 credentials sign verifiably.
 
 CI's Rust dependency policy job audits the registry crate this replaces, as
 for `vendor/openmls_rust_crypto-0.5.1`, and passes only if every advisory
-found is RUSTSEC-2026-0387, the one this copy repairs.
+found is in that step's `REPAIRED_IN_VENDOR` list (RUSTSEC-2026-0387 and
+RUSTSEC-2026-0620), the ones this copy repairs.
 
 ## Remove when
 

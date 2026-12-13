@@ -1,7 +1,7 @@
+import { routeProtocolCharge } from './guanaco';
 import { binToHex, decodeTransaction, hexToBin } from '@bitauth/libauth';
 
 import { Network } from '../../state/slices/networkSlice';
-import { parseSatoshis } from '../../utils/binary';
 import { derivePublicKeyHash } from '../../utils/derivePublicKeyHash';
 import { BCH_WALLET_SCAN_BRANCH_NAMES } from '../HdWalletService';
 import { deriveWalletAddressCandidates } from '../WalletDiscoveryService';
@@ -66,8 +66,17 @@ function findString(row: Record<string, unknown>, keys: string[]): string {
 
 function findBigInt(row: Record<string, unknown>, keys: string[]): bigint {
   for (const key of keys) {
-    const value = parseSatoshis(row[key]);
-    if (value > 0n) return value;
+    const value = row[key];
+    if (value == null) continue;
+    if (typeof value === 'number' && !Number.isSafeInteger(value)) return 0n;
+    if (
+      typeof value !== 'number' &&
+      typeof value !== 'bigint' &&
+      typeof value !== 'string'
+    )
+      return 0n;
+    const digits = String(value);
+    return /^[1-9][0-9]{0,18}$/.test(digits) ? BigInt(digits) : 0n;
   }
   return 0n;
 }
@@ -86,6 +95,7 @@ function findHex(
 export function normalizeCauldronPoolRow(
   row: CauldronActivePoolRow
 ): CauldronPool | null {
+  if (!row || typeof row !== 'object') return null;
   const rawRow = row as Record<string, unknown>;
   const tokenCategory = findString(row, [
     'token_id',
@@ -108,11 +118,24 @@ export function normalizeCauldronPoolRow(
     'ownerPkh',
     'ownerPublicKeyHash',
   ]);
+  if (withdrawPublicKeyHash?.length !== 20) return null;
+  if (
+    rawRow.nonfungible_token_capability != null ||
+    rawRow.nonfungible_token_commitment != null
+  )
+    return null;
+  const index =
+    rawRow.tx_pos ?? rawRow.vout ?? rawRow.output_index ?? rawRow.new_utxo_n;
+  if (
+    (typeof index !== 'number' && typeof index !== 'string') ||
+    !/^(0|[1-9][0-9]{0,9})$/.test(String(index))
+  )
+    return null;
+  const suppliedScript = rawRow.locking_bytecode ?? rawRow.lockingBytecode;
   const lockingBytecode =
-    findHex(row, ['locking_bytecode', 'lockingBytecode']) ??
-    (withdrawPublicKeyHash
+    suppliedScript == null
       ? buildCauldronPoolV0LockingBytecode({ withdrawPublicKeyHash })
-      : null);
+      : asHexBytes(suppliedScript);
 
   if (rawRow.is_withdrawn === true) {
     return null;
@@ -132,13 +155,7 @@ export function normalizeCauldronPoolRow(
   const candidate = tryParseCauldronPoolFromUtxo(
     {
       tx_hash: effectiveTxHash,
-      tx_pos: Number(
-        rawRow.tx_pos ??
-          rawRow.vout ??
-          rawRow.output_index ??
-          rawRow.new_utxo_n ??
-          0
-      ),
+      tx_pos: Number(index),
       value: findBigInt(row, ['value', 'sats', 'amount', 'value_satoshis']),
       amount: findBigInt(row, ['value', 'sats', 'amount', 'value_satoshis']),
       token: {
@@ -264,8 +281,9 @@ function parseTokenDecimals(value: unknown): number | null {
       : typeof value === 'string' && value.trim()
         ? Number(value)
         : NaN;
-  if (!Number.isFinite(parsed)) return null;
-  return Math.max(0, Math.trunc(parsed));
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 18
+    ? parsed
+    : null;
 }
 
 function findWellKnownDecimals(entries: unknown): number | null {
@@ -293,6 +311,7 @@ function findWellKnownDecimals(entries: unknown): number | null {
 export function normalizeCauldronTokenRow(
   row: Record<string, unknown>
 ): NormalizedCauldronToken | null {
+  if (!row || typeof row !== 'object') return null;
   const bcmr =
     row.bcmr && typeof row.bcmr === 'object'
       ? (row.bcmr as Record<string, unknown>)
@@ -309,7 +328,7 @@ export function normalizeCauldronTokenRow(
   const tokenId =
     findString(row, ['token_id', 'category', 'id', 'token']) ||
     findString(bcmrToken ?? {}, ['category']);
-  if (!tokenId) return null;
+  if (!/^[0-9a-f]{64}$/i.test(tokenId)) return null;
 
   const symbol =
     findString(row, ['display_symbol', 'symbol', 'ticker', 'token_symbol']) ||
@@ -352,7 +371,14 @@ export function rankCauldronPoolsBySpotPrice(
   demandTokenId: CauldronTokenId,
   rateDenominator = 10_000_000_000_000n
 ): CauldronPool[] {
-  return [...pools].sort((left, right) => {
+  const category =
+    supplyTokenId === CAULDRON_NATIVE_BCH ? demandTokenId : supplyTokenId;
+  const unique = new Map(
+    pools
+      .filter((pool) => pool.output.tokenCategory === category)
+      .map((pool) => [formatPoolOutpoint(pool), pool])
+  );
+  return [...unique.values()].sort((left, right) => {
     const leftRate = calcCauldronPairRate(
       createCauldronPoolPair(left, supplyTokenId, demandTokenId),
       rateDenominator
@@ -379,7 +405,22 @@ export function analyzeCauldronDirectionLiquidity(
       const pair = createCauldronPoolPair(pool, supplyTokenId, demandTokenId);
       const poolMaxDemand = pair.reserveB - pair.minReserveB;
       if (poolMaxDemand <= 0n) continue;
-      const trade = calcCauldronTradeWithTargetDemand(pair, poolMaxDemand);
+      let trade = calcCauldronTradeWithTargetDemand(pair, poolMaxDemand);
+      if (!trade && pair.feeLevel !== undefined) {
+        // Near the reserve floor the fee or input limit can make the nominal maximum unreachable.
+        let low = 1n;
+        let high = poolMaxDemand - 1n;
+        while (low <= high) {
+          const demand = (low + high) / 2n;
+          const candidate = calcCauldronTradeWithTargetDemand(pair, demand);
+          if (candidate) {
+            trade = candidate;
+            low = demand + 1n;
+          } else {
+            high = demand - 1n;
+          }
+        }
+      }
       if (!trade || trade.supply <= 0n || trade.demand <= 0n) continue;
       executablePoolCount += 1;
       maxSupply += trade.supply;
@@ -414,6 +455,26 @@ export function analyzeCauldronMarketLiquidity(
   };
 }
 
+function prefersSingleTrade(
+  candidate: CauldronPoolTrade,
+  current: CauldronPoolTrade | null,
+  side: 'supply' | 'demand',
+  target: bigint
+) {
+  if (!current) return true;
+  const candidateExact = candidate[side] === target;
+  const currentExact = current[side] === target;
+  if (candidateExact !== currentExact) return candidateExact;
+  const buys = candidate.supplyTokenId === CAULDRON_NATIVE_BCH;
+  const candidateFee = routeProtocolCharge([candidate]);
+  const currentFee = routeProtocolCharge([current]);
+  return buys
+    ? candidate.demand * (current.supply + currentFee) >
+        current.demand * (candidate.supply + candidateFee)
+    : (candidate.demand - candidateFee) * current.supply >
+        (current.demand - currentFee) * candidate.supply;
+}
+
 export function planBestSinglePoolTradeForTargetDemand(
   pools: CauldronPool[],
   supplyTokenId: CauldronTokenId,
@@ -438,7 +499,7 @@ export function planBestSinglePoolTradeForTargetDemand(
       tradeFee: trade.tradeFee,
     });
 
-    if (!best || poolTrade.supply < best.supply) {
+    if (prefersSingleTrade(poolTrade, best, 'demand', demandAmount)) {
       best = poolTrade;
     }
   }
@@ -474,7 +535,7 @@ export function planBestSinglePoolTradeForTargetSupply(
       tradeFee: trade.tradeFee,
     });
 
-    if (!best || poolTrade.demand > best.demand) {
+    if (prefersSingleTrade(poolTrade, best, 'supply', supplyAmount)) {
       best = poolTrade;
     }
   }
@@ -595,7 +656,13 @@ function planAggregatedTradeForTargetSupplyWithChunkCount(
   if (remaining > 0n) {
     const bestFallback = findBestFeasibleAllocation(remaining);
 
-    if (!bestFallback) return null;
+    if (
+      !bestFallback ||
+      bestFallback.trade.supply -
+        workingPools[bestFallback.index].allocatedSupply !==
+        remaining
+    )
+      return null;
     workingPools[bestFallback.index] = {
       ...workingPools[bestFallback.index],
       allocatedSupply: bestFallback.trade.supply,
@@ -620,12 +687,27 @@ function planAggregatedTradeForTargetSupplyWithChunkCount(
 
 function pickBetterTradePlan(
   left: { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null,
-  right: { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null
+  right: { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null,
+  side: 'supply' | 'demand',
+  target: bigint
 ): { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null {
   if (!left) return right;
   if (!right) return left;
-  if (right.summary.demand > left.summary.demand) return right;
-  if (right.summary.demand < left.summary.demand) return left;
+  const leftExact = left.summary[side] === target;
+  const rightExact = right.summary[side] === target;
+  if (leftExact !== rightExact) return rightExact ? right : left;
+  function netRate(plan: NonNullable<typeof left>) {
+    const paysBch = plan.trades[0].supplyTokenId === 'bch';
+    const fees = routeProtocolCharge(plan.trades);
+    return {
+      received: plan.summary.demand - (paysBch ? 0n : fees),
+      spent: plan.summary.supply + (paysBch ? fees : 0n),
+    };
+  }
+  const a = netRate(left);
+  const b = netRate(right);
+  const comparison = b.received * a.spent - a.received * b.spent;
+  if (comparison !== 0n) return comparison > 0n ? right : left;
   if (right.summary.tradeFee < left.summary.tradeFee) return right;
   if (right.summary.tradeFee > left.summary.tradeFee) return left;
   if (right.trades.length < left.trades.length) return right;
@@ -752,7 +834,13 @@ function planAggregatedTradeForTargetDemandWithChunkCount(
   if (remaining > 0n) {
     const bestFallback = findBestFeasibleAllocation(remaining);
 
-    if (!bestFallback) return null;
+    if (
+      !bestFallback ||
+      bestFallback.trade.demand -
+        workingPools[bestFallback.index].allocatedDemand !==
+        remaining
+    )
+      return null;
     workingPools[bestFallback.index] = {
       ...workingPools[bestFallback.index],
       allocatedSupply: bestFallback.trade.supply,
@@ -806,7 +894,9 @@ export function planAggregatedTradeForTargetSupply(
         demandTokenId,
         supplyAmount,
         candidateChunkCount
-      )
+      ),
+      'supply',
+      supplyAmount
     );
   }
 
@@ -844,7 +934,9 @@ export function planAggregatedTradeForTargetDemand(
         demandTokenId,
         demandAmount,
         candidateChunkCount
-      )
+      ),
+      'demand',
+      demandAmount
     );
   }
 
@@ -866,10 +958,15 @@ export function planMerchantTradeForTargetDemand(
 ): { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null {
   if (maxPools <= 0) return null;
 
-  let best: {
-    trades: CauldronPoolTrade[];
-    summary: CauldronTradeSummary;
-  } | null = null;
+  const single = planBestSinglePoolTradeForTargetDemand(
+    pools,
+    supplyTokenId,
+    demandTokenId,
+    demandAmount
+  );
+  let best = normalizeSinglePoolTradePlan(
+    single?.summary.demand === demandAmount ? single : null
+  );
   for (let chunkCount = 1; chunkCount <= maxPools; chunkCount += 1) {
     const candidate = planAggregatedTradeForTargetDemandWithChunkCount(
       pools,
@@ -878,8 +975,13 @@ export function planMerchantTradeForTargetDemand(
       demandAmount,
       chunkCount
     );
-    if (!candidate || candidate.trades.length > maxPools) continue;
-    best = pickBetterTradePlan(best, candidate);
+    if (
+      !candidate ||
+      candidate.summary.demand !== demandAmount ||
+      candidate.trades.length > maxPools
+    )
+      continue;
+    best = pickBetterTradePlan(best, candidate, 'demand', demandAmount);
   }
 
   return best;
@@ -894,10 +996,15 @@ export function planMerchantTradeForTargetSupply(
 ): { trades: CauldronPoolTrade[]; summary: CauldronTradeSummary } | null {
   if (maxPools <= 0) return null;
 
-  let best: {
-    trades: CauldronPoolTrade[];
-    summary: CauldronTradeSummary;
-  } | null = null;
+  const single = planBestSinglePoolTradeForTargetSupply(
+    pools,
+    supplyTokenId,
+    demandTokenId,
+    supplyAmount
+  );
+  let best = normalizeSinglePoolTradePlan(
+    single?.summary.supply === supplyAmount ? single : null
+  );
   for (let chunkCount = 1; chunkCount <= maxPools; chunkCount += 1) {
     const candidate = planAggregatedTradeForTargetSupplyWithChunkCount(
       pools,
@@ -906,8 +1013,13 @@ export function planMerchantTradeForTargetSupply(
       supplyAmount,
       chunkCount
     );
-    if (!candidate || candidate.trades.length > maxPools) continue;
-    best = pickBetterTradePlan(best, candidate);
+    if (
+      !candidate ||
+      candidate.summary.supply !== supplyAmount ||
+      candidate.trades.length > maxPools
+    )
+      continue;
+    best = pickBetterTradePlan(best, candidate, 'supply', supplyAmount);
   }
 
   return best;
@@ -920,10 +1032,27 @@ export async function fetchNormalizedCauldronPools(
 ): Promise<CauldronPool[]> {
   if (!tokenId) return [];
 
-  const rows = await client.listActivePools({ tokenId });
-  return rows
-    .map((row) => normalizeCauldronPoolRow(row))
-    .filter((pool): pool is CauldronPool => pool !== null);
+  const [g, c] = await Promise.allSettled([
+    client.listGuanacoPools?.() ?? Promise.resolve([]),
+    client.listActivePools({ tokenId }),
+  ]);
+  if (
+    (network !== Network.MAINNET || g.status === 'rejected') &&
+    c.status === 'rejected'
+  )
+    throw c.reason;
+  const rows = c.status === 'fulfilled' ? c.value : [];
+  return [
+    ...(g.status === 'fulfilled'
+      ? g.value.filter((p) => p.output.tokenCategory === tokenId)
+      : []),
+    ...rows
+      .map((row) => normalizeCauldronPoolRow(row))
+      .filter(
+        (pool): pool is CauldronPool =>
+          pool !== null && pool.output.tokenCategory === tokenId
+      ),
+  ];
 }
 
 function publicKeyHashHexFromAddress(address: string): string | null {
@@ -1036,12 +1165,27 @@ export async function fetchNormalizedCauldronUserPools(
     )
   ).flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
 
-  return dedupeCauldronPools(
-    results
+  const owners = new Map(
+    walletAddresses.map((entry) => [
+      publicKeyHashHexFromAddress(entry.address),
+      entry.address,
+    ])
+  );
+  const guanaco = await (
+    client.listGuanacoPools?.() ?? Promise.resolve([])
+  ).catch(() => []);
+  return dedupeCauldronPools([
+    ...guanaco
+      .filter((pool) => owners.has(pool.ownerPublicKeyHash ?? ''))
+      .map((pool) => ({
+        ...pool,
+        ownerAddress: owners.get(pool.ownerPublicKeyHash ?? ''),
+      })),
+    ...results
       .flat()
       .map((row) => normalizeCauldronPoolRow(row))
-      .filter((pool): pool is CauldronPool => pool !== null)
-  );
+      .filter((pool): pool is CauldronPool => pool !== null),
+  ]);
 }
 
 export function detectCauldronWalletPoolPositions(

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import * as parents from '../psbt/parentTransactions';
+import TransactionService from '../TransactionService';
+import { OptnWizardWalletAdapter } from '../wizardconnect/OptnWizardWalletAdapter';
+import { describe, expect, it, vi } from 'vitest';
 import {
   binToHex,
   encodeTransaction,
@@ -10,6 +13,7 @@ import {
 } from '@bitauth/libauth';
 
 import {
+  signAndBroadcastCauldronMerchantPaymentRequest,
   buildCauldronMerchantPaymentPsbt,
   buildCauldronMerchantDirectPaymentRequest,
   buildCauldronMerchantPaymentRequest,
@@ -74,7 +78,7 @@ function parentTransaction(args: {
 }
 
 describe('Cauldron merchant payment PSBT', () => {
-  it('materializes one tx with finalized LP inputs and exact buyer change', async () => {
+  function merchantFixture() {
     const poolLockingBytecode = buildCauldronPoolV0LockingBytecode({
       withdrawPublicKeyHash: WITHDRAW_PUBLIC_KEY_HASH,
     });
@@ -138,6 +142,49 @@ describe('Cauldron merchant payment PSBT', () => {
       feeRateSatsPerByte: 1n,
     });
 
+    return { built, poolParent, buyerParent };
+  }
+
+  it.each(['parent fetch', 'hardware signing'])(
+    'blocks an approval that expires during %s',
+    async (phase) => {
+      const { built, poolParent, buyerParent } = merchantFixture();
+      let expired = false;
+      const sign = vi.fn(async () => {
+        expired = true;
+        return { signedTransaction: '' };
+      });
+      const send = vi.spyOn(TransactionService, 'sendTransaction');
+      vi.spyOn(OptnWizardWalletAdapter, 'create').mockResolvedValue({
+        signTransaction: sign,
+      } as unknown as OptnWizardWalletAdapter);
+      vi.spyOn(parents, 'fetchParentTransactions').mockImplementation(
+        async () => {
+          expired = phase === 'parent fetch';
+          return new Map([
+            [poolParent.txid, poolParent.hex],
+            [buyerParent.txid, buyerParent.hex],
+          ]);
+        }
+      );
+      try {
+        await expect(
+          signAndBroadcastCauldronMerchantPaymentRequest(1, built, {
+            assertAuthorized() {
+              if (expired) throw new Error('Expired');
+            },
+          })
+        ).rejects.toThrow('Expired');
+        expect(sign).toHaveBeenCalledTimes(phase === 'parent fetch' ? 0 : 1);
+        expect(send).not.toHaveBeenCalled();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    }
+  );
+
+  it('materializes one tx with finalized LP inputs and exact buyer change', async () => {
+    const { built, poolParent, buyerParent } = merchantFixture();
     const psbt = await buildCauldronMerchantPaymentPsbt(
       built,
       new Map([

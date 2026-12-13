@@ -126,6 +126,9 @@ export async function releaseMultisigOutboundLocks(
 }
 
 export type SendTransactionOptions = {
+  /** Revalidate the reviewed payment immediately before transport handoff. */
+  assertAuthorized?: () => void;
+  expiresAt?: number;
   /** Wallet scope for route-owned workflows such as mobile multisig. */
   walletId?: number;
   /** Keep multisig broadcast bookkeeping out of the standard wallet worker. */
@@ -570,7 +573,10 @@ class TransactionService {
     const transactionManager = this.getTransactionManager();
     const res: BroadcastResult = await transactionManager.sendTransaction(
       rawTX,
-      currentWalletId
+      currentWalletId,
+      options?.assertAuthorized
+        ? { check: options.assertAuthorized, expiresAt: options.expiresAt }
+        : undefined
     );
     const trackedTxid = deriveTrackedTxid(rawTX);
 

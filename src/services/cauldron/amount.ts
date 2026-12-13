@@ -2,6 +2,7 @@ export function parseDecimalToAtomic(
   value: string,
   decimals: number
 ): bigint | null {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) return null;
   const normalized = value.trim();
   if (!normalized) return null;
   if (!/^\d+(?:\.\d*)?$/.test(normalized)) return null;
@@ -51,5 +52,7 @@ export function selectExecutableSwapMaxAtomic(params: {
   routableMaxAtomic: bigint;
 }): bigint {
   const { walletMaxAtomic, routableMaxAtomic } = params;
-  return walletMaxAtomic < routableMaxAtomic ? walletMaxAtomic : routableMaxAtomic;
+  return walletMaxAtomic < routableMaxAtomic
+    ? walletMaxAtomic
+    : routableMaxAtomic;
 }

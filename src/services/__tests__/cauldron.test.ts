@@ -68,11 +68,10 @@ const CHANGE_PRIVATE_KEY = hexToBin(
 );
 
 const WITHDRAW_PKH = Uint8Array.from([
-  0xb0, 0x34, 0xdc, 0x78, 0x21, 0xb2, 0xb2, 0x5c, 0x38, 0xb5,
-  0x82, 0x5c, 0xdc, 0x4a, 0xf9, 0xe6, 0xac, 0xe0, 0x2b, 0xe7,
+  0xb0, 0x34, 0xdc, 0x78, 0x21, 0xb2, 0xb2, 0x5c, 0x38, 0xb5, 0x82, 0x5c, 0xdc,
+  0x4a, 0xf9, 0xe6, 0xac, 0xe0, 0x2b, 0xe7,
 ]);
-const TEST_CASHADDR =
-  'bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a';
+const TEST_CASHADDR = 'bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a';
 
 type CauldronSignedTransactionRequest = {
   inputPaths: Array<[number, string, number]>;
@@ -142,7 +141,8 @@ function signRequestForTest(args: {
       unlockingHex = unlockingHex
         .replace(
           sigPlaceholder,
-          '41' + binToHex(Uint8Array.from([...signature, signingSerializationType]))
+          '41' +
+            binToHex(Uint8Array.from([...signature, signingSerializationType]))
         )
         .replace(pubkeyPlaceholder, '21' + binToHex(pubkey));
 
@@ -275,14 +275,13 @@ describe('Cauldron service', () => {
     const unlocking = buildCauldronPoolV0ExchangeUnlockingBytecode({
       withdrawPublicKeyHash: WITHDRAW_PKH,
     });
-    const parsedUnlocking = extractCauldronPoolV0ParametersFromUnlockingBytecode(
-      unlocking
-    );
+    const parsedUnlocking =
+      extractCauldronPoolV0ParametersFromUnlockingBytecode(unlocking);
 
     expect(parsedUnlocking?.kind).toBe('trade');
-    expect(Array.from(parsedUnlocking?.parameters.withdrawPublicKeyHash ?? [])).toEqual(
-      Array.from(WITHDRAW_PKH)
-    );
+    expect(
+      Array.from(parsedUnlocking?.parameters.withdrawPublicKeyHash ?? [])
+    ).toEqual(Array.from(WITHDRAW_PKH));
   });
 
   it('parses a pool utxo when the locking bytecode matches the Cauldron script', () => {
@@ -307,6 +306,29 @@ describe('Cauldron service', () => {
     expect(pool).not.toBeNull();
     expect(pool?.output.amountSatoshis).toBe(1_000_000n);
     expect(pool?.output.tokenAmount).toBe(1_138_899_210_697n);
+  });
+
+  it('keeps NFT-bearing and imprecise token outputs out of fungible DEX pools', () => {
+    const parameters = { withdrawPublicKeyHash: WITHDRAW_PKH, feeLevel: 0 };
+    const candidate = {
+      tx_hash: 'ab'.repeat(32),
+      tx_pos: 0,
+      value: 10000,
+      token: { category: 'cd'.repeat(32), amount: 10n },
+      lockingBytecode: buildCauldronPoolV0LockingBytecode(parameters),
+    };
+    for (const token of [
+      {
+        ...candidate.token,
+        nft: { capability: 'none' as const, commitment: '' },
+      },
+      { ...candidate.token, amount: Number.MAX_SAFE_INTEGER + 1 },
+      { ...candidate.token, amount: 1n << 63n },
+    ]) {
+      expect(
+        tryParseCauldronPoolFromUtxo({ ...candidate, token }, parameters)
+      ).toBeNull();
+    }
   });
 
   it('computes Cauldron trade math for a BCH to token trade', () => {
@@ -348,15 +370,14 @@ describe('Cauldron service', () => {
       token_id:
         'f6677f3d3805d70949b375d36e094ff0ec9ece2a2cb1fde6d8b0e90b368f1f63',
       token_amount: '1138899210697',
-      withdraw_pubkey_hash:
-        'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
+      withdraw_pubkey_hash: 'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
     };
 
     const normalized = normalizeCauldronPoolRow(row);
     expect(normalized).not.toBeNull();
-    expect(formatPoolOutpoint(normalized as NonNullable<typeof normalized>)).toBe(
-      `${row.txid}:2`
-    );
+    expect(
+      formatPoolOutpoint(normalized as NonNullable<typeof normalized>)
+    ).toBe(`${row.txid}:2`);
 
     const plan = planBestSinglePoolTradeForTargetDemand(
       [normalized as NonNullable<typeof normalized>],
@@ -368,6 +389,27 @@ describe('Cauldron service', () => {
     expect(plan).not.toBeNull();
     expect(plan?.trade.pool.txHash).toBe(row.txid);
     expect(plan && plan.summary.demand >= 1n).toBe(true);
+  });
+
+  it('drops invalid indexer records before routing without rounding amounts or guessing an outpoint', () => {
+    const row = {
+      txid: 'ab'.repeat(32),
+      tx_pos: 0,
+      sats: '15000',
+      token_id: 'cd'.repeat(32),
+      token_amount: '400',
+      owner_pkh: 'ef'.repeat(20),
+    };
+    for (const fields of [
+      { tx_pos: undefined },
+      { token_amount: Number.MAX_SAFE_INTEGER + 1 },
+      { sats: 450.9 },
+      { locking_bytecode: 'invalid' },
+      { owner_pkh: '00' },
+      { nonfungible_token_capability: 'mutable' },
+    ]) {
+      expect(normalizeCauldronPoolRow({ ...row, ...fields })).toBeNull();
+    }
   });
 
   it('normalizes active-pool indexer rows that use owner_pkh', () => {
@@ -494,11 +536,16 @@ describe('Cauldron service', () => {
     const trade = calcCauldronTradeWithTargetDemand(pair, 1_000_000n);
     const built = buildCauldronTradeRequest({
       poolTrades: [
-        toCauldronPoolTrade(pool, CAULDRON_NATIVE_BCH, pool.output.tokenCategory, {
-          supply: trade?.supply ?? 0n,
-          demand: trade?.demand ?? 0n,
-          tradeFee: trade?.tradeFee ?? 0n,
-        }),
+        toCauldronPoolTrade(
+          pool,
+          CAULDRON_NATIVE_BCH,
+          pool.output.tokenCategory,
+          {
+            supply: trade?.supply ?? 0n,
+            demand: trade?.demand ?? 0n,
+            tradeFee: trade?.tradeFee ?? 0n,
+          }
+        ),
       ],
       walletInputs: [
         {
@@ -511,9 +558,9 @@ describe('Cauldron service', () => {
             height: 0,
           },
           lockingBytecode: Uint8Array.from([
-            0x76, 0xa9, 0x14, 0x4d, 0x7f, 0xca, 0xe5, 0x63, 0xe6, 0x9d,
-            0x2f, 0xfa, 0xa3, 0x67, 0xc7, 0xd3, 0xe6, 0x18, 0xa8, 0xae,
-            0xd1, 0x25, 0x4c, 0x88, 0xac,
+            0x76, 0xa9, 0x14, 0x4d, 0x7f, 0xca, 0xe5, 0x63, 0xe6, 0x9d, 0x2f,
+            0xfa, 0xa3, 0x67, 0xc7, 0xd3, 0xe6, 0x18, 0xa8, 0xae, 0xd1, 0x25,
+            0x4c, 0x88, 0xac,
           ]),
           pathName: 'receive',
           addressIndex: 0,
@@ -535,10 +582,97 @@ describe('Cauldron service', () => {
     expect(built.estimatedFeeSatoshis > 0n).toBe(true);
   });
 
+  it.each([0n, 500n])(
+    'funds routed merchant BCH from the pool and preserves wallet change (direct tokens %s)',
+    (direct) => {
+      const category = 'ab'.repeat(32);
+      const parameters = { withdrawPublicKeyHash: WITHDRAW_PKH, feeLevel: 0 };
+      const pool = {
+        version: 'guanaco-v1' as const,
+        parameters,
+        txHash: '42'.repeat(32),
+        outputIndex: 0,
+        output: {
+          amountSatoshis: 1_000_000n,
+          tokenAmount: 10_000n,
+          tokenCategory: category,
+          lockingBytecode: buildCauldronPoolV0LockingBytecode(parameters),
+        },
+      };
+      const trade = toCauldronPoolTrade(pool, category, CAULDRON_NATIVE_BCH, {
+        supply: 1_000n,
+        demand: 80_000n,
+        tradeFee: 1n,
+      });
+      const walletInput = {
+        utxo: {
+          address: TEST_CASHADDR,
+          tx_hash: '23'.repeat(32),
+          tx_pos: 1,
+          value: 10_000,
+          amount: 10_000,
+          height: 0,
+          token: { category, amount: 1_500n },
+        },
+        lockingBytecode: lockingBytecodeForAddress(TEST_CASHADDR),
+        pathName: 'receive' as const,
+        addressIndex: 0,
+      };
+      const params = {
+        poolTrades: [trade],
+        merchantAddress: TEST_CASHADDR,
+        changeAddress: TEST_CASHADDR,
+        walletInputs: [walletInput],
+        merchantPaymentTerms: {
+          incomingAsset: 'token' as const,
+          incomingTokenCategory: category,
+          incomingAmountAtomic: 1_000n + direct,
+          directIncomingAmountAtomic: direct,
+          merchantBchAmountSatoshis: 80_000n,
+          merchantTokenAmountAtomic: direct,
+        },
+      };
+      const built = buildCauldronMerchantPaymentRequest(params);
+      expect(built.merchantOutputIndexes).toEqual(direct ? [0, 1] : [0]);
+      expect(built.settlementOutputs[0].valueSatoshis).toBe(80_000n);
+      const transaction = built.signRequest.transaction.transaction;
+      if (typeof transaction === 'string')
+        throw new Error('Expected transaction outputs');
+      const outputs = transaction.outputs;
+      expect(
+        built.sourceOutputs.reduce((s, o) => s + o.valueSatoshis, 0n) -
+          outputs.reduce((s, o) => s + o.valueSatoshis, 0n)
+      ).toBe(built.estimatedFeeSatoshis);
+      const serialized = binToHex(encodeTransaction(transaction));
+      expect(() =>
+        assertSignedTransactionFeeSufficiency({
+          signedTransactionHex: serialized,
+          sourceOutputs: built.sourceOutputs.map((output, index) =>
+            index === 1
+              ? { ...output, valueSatoshis: output.valueSatoshis + 546n }
+              : output
+          ),
+          estimatedFeeSatoshis: built.estimatedFeeSatoshis,
+        })
+      ).toThrow('fee exceeds');
+      expect(() =>
+        buildCauldronMerchantPaymentRequest({
+          ...params,
+          poolTrades: [trade, trade],
+        })
+      ).toThrow('Duplicate DEX input');
+      expect(() =>
+        buildCauldronMerchantPaymentRequest({
+          ...params,
+          walletInputs: [walletInput, walletInput],
+        })
+      ).toThrow('Duplicate DEX input');
+    }
+  );
+
   it('builds a merchant payment request that pays the merchant in the requested token', () => {
-    const merchantAddress = createCashAddressFromPrivateKey(
-      MERCHANT_PRIVATE_KEY
-    );
+    const merchantAddress =
+      createCashAddressFromPrivateKey(MERCHANT_PRIVATE_KEY);
     const changeAddress = createCashAddressFromPrivateKey(CHANGE_PRIVATE_KEY);
     const sampleTokenId =
       '412064756d6d7920746f6b656e2069642c203132332031323320313233212121';
@@ -584,9 +718,9 @@ describe('Cauldron service', () => {
         built.signRequest.transaction.transaction.outputs[1]!.lockingBytecode
       )
     ).toBe(binToHex(lockingBytecodeForAddress(merchantAddress)));
-    expect(built.signRequest.transaction.transaction.outputs[1]?.token?.amount).toBe(
-      4n
-    );
+    expect(
+      built.signRequest.transaction.transaction.outputs[1]?.token?.amount
+    ).toBe(4n);
     expect(
       binToHex(
         built.signRequest.transaction.transaction.outputs[2]!.lockingBytecode
@@ -712,10 +846,7 @@ describe('Cauldron service', () => {
     });
 
     const liquidity = analyzeCauldronMarketLiquidity(
-      [
-        makePool('1', 1_118_498_378n, 11n),
-        makePool('2', 2_000_000_000n, 20n),
-      ],
+      [makePool('1', 1_118_498_378n, 11n), makePool('2', 2_000_000_000n, 20n)],
       tokenId
     );
 
@@ -803,7 +934,11 @@ describe('Cauldron service', () => {
     const sampleTokenId =
       '412064756d6d7920746f6b656e2069642c203132332031323320313233212121';
     const zeroWithdrawPkh = new Uint8Array(20);
-    const makePool = (index: number, tokenAmount: bigint, amountSatoshis: bigint) => ({
+    const makePool = (
+      index: number,
+      tokenAmount: bigint,
+      amountSatoshis: bigint
+    ) => ({
       version: '0' as const,
       parameters: { withdrawPublicKeyHash: zeroWithdrawPkh },
       txHash: '41'.repeat(32),
@@ -845,7 +980,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([[2, TEST_PRIVATE_KEY]]),
     });
 
@@ -912,7 +1048,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([
         [1, TEST_PRIVATE_KEY],
         [2, TEST_PRIVATE_KEY],
@@ -968,7 +1105,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([[1, TEST_PRIVATE_KEY]]),
     });
 
@@ -1035,7 +1173,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([
         [1, TEST_PRIVATE_KEY],
         [2, TEST_PRIVATE_KEY],
@@ -1094,7 +1233,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([[1, TEST_PRIVATE_KEY]]),
     });
     const signedHex = binToHex(encodeTransaction(signed.transaction));
@@ -1103,7 +1243,9 @@ describe('Cauldron service', () => {
 
     expect(actualFeeSatoshis).toBeGreaterThan(0n);
     expect(transactionSizeBytes).toBeGreaterThan(0n);
-    expect(actualFeeSatoshis).toBeGreaterThanOrEqual(built.estimatedFeeSatoshis);
+    expect(actualFeeSatoshis).toBeGreaterThanOrEqual(
+      built.estimatedFeeSatoshis
+    );
   });
 
   it('rejects a signed Cauldron transaction before broadcast if it violates covenant rules', () => {
@@ -1143,7 +1285,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([[1, TEST_PRIVATE_KEY]]),
     });
     signed.transaction.outputs[0] = {
@@ -1205,7 +1348,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([[1, TEST_PRIVATE_KEY]]),
     });
     const signedHex = binToHex(encodeTransaction(signed.transaction));
@@ -1221,9 +1365,7 @@ describe('Cauldron service', () => {
         estimatedFeeSatoshis: actualFeeSatoshis + 1n,
         transactionLabel: 'Cauldron swap',
       })
-    ).toThrow(
-      'Cauldron swap fee is too low after signing.'
-    );
+    ).toThrow('Cauldron swap fee is too low after signing.');
   });
 
   it('builds a mocknet-backed Cauldron pool deposit transaction with deterministic outputs', async () => {
@@ -1295,7 +1437,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([
         [0, TEST_PRIVATE_KEY],
         [1, TEST_PRIVATE_KEY],
@@ -1305,9 +1448,9 @@ describe('Cauldron service', () => {
     const poolLockingBytecode = buildCauldronPoolV0LockingBytecode({
       withdrawPublicKeyHash,
     });
-    expect(binToHex(signed.transaction.outputs[0]?.lockingBytecode as Uint8Array)).toBe(
-      binToHex(poolLockingBytecode)
-    );
+    expect(
+      binToHex(signed.transaction.outputs[0]?.lockingBytecode as Uint8Array)
+    ).toBe(binToHex(poolLockingBytecode));
     expect(signed.transaction.outputs[0]?.valueSatoshis).toBe(1_500_000n);
     expect(signed.transaction.outputs[0]?.token?.amount).toBe(4_000n);
   });
@@ -1360,7 +1503,8 @@ describe('Cauldron service', () => {
     });
 
     const signed = signRequestForTest({
-      signRequest: built.signRequest as unknown as CauldronSignedTransactionRequest,
+      signRequest:
+        built.signRequest as unknown as CauldronSignedTransactionRequest,
       keyByInputIndex: new Map([
         [0, TEST_PRIVATE_KEY],
         [1, TEST_PRIVATE_KEY],
@@ -1369,7 +1513,9 @@ describe('Cauldron service', () => {
 
     expectVmAccepts(signed);
     expect(signed.transaction.outputs[0]?.token?.amount).toBe(4_000n);
-    expect(signed.transaction.outputs[0]?.valueSatoshis).toBeGreaterThanOrEqual(1_000n);
+    expect(signed.transaction.outputs[0]?.valueSatoshis).toBeGreaterThanOrEqual(
+      1_000n
+    );
   });
 
   it('detects wallet pool positions and matching token NFTs', () => {
@@ -1380,8 +1526,7 @@ describe('Cauldron service', () => {
       token_id:
         'f6677f3d3805d70949b375d36e094ff0ec9ece2a2cb1fde6d8b0e90b368f1f63',
       tokens: 1138899210697,
-      withdraw_pubkey_hash:
-        'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
+      withdraw_pubkey_hash: 'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
       owner_pkh: '76a04053bda0a88bda5177b86a15c3b29f559873',
       owner_p2pkh_addr: TEST_CASHADDR,
       pool_id: 'aa'.repeat(32),
@@ -1424,8 +1569,7 @@ describe('Cauldron service', () => {
       token_id:
         'f6677f3d3805d70949b375d36e094ff0ec9ece2a2cb1fde6d8b0e90b368f1f63',
       tokens: 1138899210697,
-      withdraw_pubkey_hash:
-        'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
+      withdraw_pubkey_hash: 'b034dc7821b2b25c38b5825cdc4af9e6ace02be7',
       pool_id: 'aa'.repeat(32),
     });
 

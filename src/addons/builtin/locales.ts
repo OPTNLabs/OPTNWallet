@@ -21,15 +21,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Built-in examples for validating the add-on contract.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Token-gated access control.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Swap through Cauldron pools and manage your liquidity positions.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'Combined liquidity for swaps',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Stablecoin dashboard with live network verification and contract status.',
         'app.merchantPayApp.name': 'Merchant Pay',
         'app.merchantPayApp.description':
-          'Accept stablecoin payments while customers pay BCH through Cauldron pools.',
+          'Accept stablecoin payments while customers pay BCH through Guanaco / Cauldron pools.',
         'screen.back': 'Back',
         'screen.walletError': 'Wallet error',
         'screen.unavailable': 'Unavailable',
@@ -44,15 +43,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Ejemplos integrados para validar el contrato de complementos.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Control de acceso protegido por tokens.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Intercambia en los pools de Cauldron y gestiona tus posiciones de liquidez.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'Liquidez combinada para swaps',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Panel de la stablecoin con verificación de red en vivo y estado del contrato.',
         'app.merchantPayApp.name': 'Pago para comercios',
         'app.merchantPayApp.description':
-          'Acepta pagos en stablecoin mientras los clientes pagan BCH mediante pools de Cauldron.',
+          'Acepta pagos en stablecoin mientras los clientes pagan BCH mediante pools de Guanaco / Cauldron.',
         'screen.back': 'Volver',
         'screen.walletError': 'Error de la cartera',
         'screen.unavailable': 'No disponible',
@@ -68,15 +66,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Exemplos integrados para validar o contrato de complementos.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Controle de acesso protegido por tokens.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Troque nos pools do Cauldron e gerencie suas posições de liquidez.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'Liquidez combinada para trocas',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Painel da stablecoin com verificação da rede em tempo real e status do contrato.',
         'app.merchantPayApp.name': 'Pagamento para comerciantes',
         'app.merchantPayApp.description':
-          'Aceite pagamentos em stablecoin enquanto os clientes pagam BCH pelos pools do Cauldron.',
+          'Aceite pagamentos em stablecoin enquanto os clientes pagam BCH pelos pools do Guanaco / Cauldron.',
         'screen.back': 'Voltar',
         'screen.walletError': 'Erro da carteira',
         'screen.unavailable': 'Indisponível',
@@ -91,15 +88,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
         'manifest.description': '用于验证插件契约的内置示例。',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': '基于代币的访问控制。',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          '在 Cauldron 流动性池中兑换并管理你的流动性头寸。',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': '使用聚合流动性进行兑换',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           '提供实时网络验证和合约状态的稳定币面板。',
         'app.merchantPayApp.name': '商户支付',
         'app.merchantPayApp.description':
-          '通过 Cauldron 池接收稳定币支付，同时让客户支付 BCH。',
+          '通过 Guanaco / Cauldron 池接收稳定币支付，同时让客户支付 BCH。',
         'screen.back': '返回',
         'screen.walletError': '钱包错误',
         'screen.unavailable': '不可用',
@@ -113,15 +109,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
         'manifest.description': '用於驗證附加元件契約的內建範例。',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': '以代幣控管存取權限。',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          '在 Cauldron 流動性池中兌換並管理你的流動性部位。',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': '使用聚合流動性進行兌換',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           '提供即時網路驗證與合約狀態的穩定幣面板。',
         'app.merchantPayApp.name': '商戶支付',
         'app.merchantPayApp.description':
-          '透過 Cauldron 池接收穩定幣付款，同時讓客戶支付 BCH。',
+          '透過 Guanaco / Cauldron 池接收穩定幣付款，同時讓客戶支付 BCH。',
         'screen.back': '返回',
         'screen.walletError': '錢包錯誤',
         'screen.unavailable': '無法使用',
@@ -136,15 +131,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Các ví dụ tích hợp để kiểm tra hợp đồng tiện ích.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Kiểm soát quyền truy cập bằng token.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Hoán đổi qua các pool Cauldron và quản lý vị thế thanh khoản của bạn.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'Thanh khoản kết hợp để hoán đổi',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Bảng điều khiển stablecoin với xác minh mạng trực tiếp và trạng thái hợp đồng.',
         'app.merchantPayApp.name': 'Thanh toán cho người bán',
         'app.merchantPayApp.description':
-          'Nhận thanh toán bằng stablecoin trong khi khách hàng trả BCH qua các pool Cauldron.',
+          'Nhận thanh toán bằng stablecoin trong khi khách hàng trả BCH qua các pool Guanaco / Cauldron.',
         'screen.back': 'Quay lại',
         'screen.walletError': 'Lỗi ví',
         'screen.unavailable': 'Không khả dụng',
@@ -158,15 +152,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
         'manifest.description': 'أمثلة مضمّنة للتحقق من عقد الإضافات.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'التحكم في الوصول المحمي بالرموز.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'بدّل عبر مجمعات Cauldron وأدر مراكز السيولة الخاصة بك.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'سيولة مجمّعة للمبادلات',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'لوحة عملة مستقرة مع التحقق المباشر من الشبكة وحالة العقد.',
         'app.merchantPayApp.name': 'دفع التاجر',
         'app.merchantPayApp.description':
-          'اقبل مدفوعات العملة المستقرة بينما يدفع العملاء BCH عبر مجمعات Cauldron.',
+          'اقبل مدفوعات العملة المستقرة بينما يدفع العملاء BCH عبر مجمعات Guanaco / Cauldron.',
         'screen.back': 'رجوع',
         'screen.walletError': 'خطأ في المحفظة',
         'screen.unavailable': 'غير متاح',
@@ -181,15 +174,15 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Exemples intégrés pour valider le contrat des modules complémentaires.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Contrôle d’accès protégé par jeton.',
-        'app.cauldronSwapApp.name': 'Cauldron',
+        'app.cauldronSwapApp.name': 'DEX',
         'app.cauldronSwapApp.description':
-          'Échangez via les pools Cauldron et gérez vos positions de liquidité.',
+          'Liquidité combinée pour les échanges',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Tableau de bord du stablecoin avec vérification réseau en direct et état du contrat.',
         'app.merchantPayApp.name': 'Paiement marchand',
         'app.merchantPayApp.description':
-          'Acceptez des paiements en stablecoin tandis que les clients paient en BCH via les pools Cauldron.',
+          'Acceptez des paiements en stablecoin tandis que les clients paient en BCH via les pools Guanaco / Cauldron.',
         'screen.back': 'Retour',
         'screen.walletError': 'Erreur du portefeuille',
         'screen.unavailable': 'Indisponible',
@@ -205,15 +198,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           '애드온 계약을 검증하기 위한 기본 제공 예제입니다.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': '토큰으로 보호되는 접근 제어입니다.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Cauldron 풀에서 교환하고 유동성 포지션을 관리합니다.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': '스왑을 위한 통합 유동성',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           '실시간 네트워크 검증과 계약 상태를 제공하는 스테이블코인 대시보드입니다.',
         'app.merchantPayApp.name': '가맹점 결제',
         'app.merchantPayApp.description':
-          '고객이 Cauldron 풀을 통해 BCH를 결제하는 동안 스테이블코인 결제를 받습니다.',
+          '고객이 Guanaco / Cauldron 풀을 통해 BCH를 결제하는 동안 스테이블코인 결제를 받습니다.',
         'screen.back': '뒤로',
         'screen.walletError': '지갑 오류',
         'screen.unavailable': '사용할 수 없음',
@@ -228,15 +220,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'アドオンコントラクトを検証する組み込みサンプルです。',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'トークンで保護されたアクセス制御です。',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Cauldronプールで交換し、流動性ポジションを管理します。',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': '流動性を組み合わせてスワップ',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'ネットワークのライブ検証とコントラクト状態を確認できるステーブルコインダッシュボードです。',
         'app.merchantPayApp.name': '加盟店決済',
         'app.merchantPayApp.description':
-          '顧客がCauldronプール経由でBCHを支払う間、ステーブルコイン決済を受け付けます。',
+          '顧客がGuanaco / Cauldronプール経由でBCHを支払う間、ステーブルコイン決済を受け付けます。',
         'screen.back': '戻る',
         'screen.walletError': 'ウォレットエラー',
         'screen.unavailable': '利用できません',
@@ -252,15 +243,15 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Встроенные примеры для проверки контракта дополнений.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Контроль доступа с защитой токеном.',
-        'app.cauldronSwapApp.name': 'Cauldron',
+        'app.cauldronSwapApp.name': 'DEX',
         'app.cauldronSwapApp.description':
-          'Обменивайте активы в пулах Cauldron и управляйте позициями ликвидности.',
+          'Объединённая ликвидность для обмена',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Панель стейблкоина с проверкой сети в реальном времени и статусом контракта.',
         'app.merchantPayApp.name': 'Оплата продавцу',
         'app.merchantPayApp.description':
-          'Принимайте платежи в стейблкоинах, пока клиенты платят BCH через пулы Cauldron.',
+          'Принимайте платежи в стейблкоинах, пока клиенты платят BCH через пулы Guanaco / Cauldron.',
         'screen.back': 'Назад',
         'screen.walletError': 'Ошибка кошелька',
         'screen.unavailable': 'Недоступно',
@@ -275,15 +266,14 @@ export const BUILTIN_ADDON_LOCALE_BUNDLES: Record<string, AddonLocaleBundle[]> =
           'Misalan da aka gina don tabbatar da kwangilar ƙari.',
         'app.authguard.name': 'AuthGuard',
         'app.authguard.description': 'Sarrafa damar shiga da token.',
-        'app.cauldronSwapApp.name': 'Cauldron',
-        'app.cauldronSwapApp.description':
-          'Yi musayar kuɗi a wuraren Cauldron kuma sarrafa matsayin liquidity ɗinka.',
+        'app.cauldronSwapApp.name': 'DEX',
+        'app.cauldronSwapApp.description': 'Haɗaɗɗiyar liquidity don musaya',
         'app.paryonWorkspaceApp.name': 'ParyonUSD',
         'app.paryonWorkspaceApp.description':
           'Allon stablecoin mai tabbatar da hanyar sadarwa kai tsaye da matsayin kwangila.',
         'app.merchantPayApp.name': 'Biyan mai siyarwa',
         'app.merchantPayApp.description':
-          'Karɓi biyan stablecoin yayin da abokan ciniki ke biyan BCH ta wuraren Cauldron.',
+          'Karɓi biyan stablecoin yayin da abokan ciniki ke biyan BCH ta wuraren Guanaco / Cauldron.',
         'screen.back': 'Koma baya',
         'screen.walletError': 'Kuskuren walat',
         'screen.unavailable': 'Ba ya samuwa',

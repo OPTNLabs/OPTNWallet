@@ -1,3 +1,5 @@
+import { getDustThreshold } from '@bitauth/libauth';
+import { guanacoBps } from './guanaco';
 import type {
   CauldronPool,
   CauldronPoolPair,
@@ -31,12 +33,13 @@ export function createCauldronPoolPair(
 ): CauldronPoolPair {
   if (supplyTokenId === CAULDRON_NATIVE_BCH) {
     if (demandTokenId === CAULDRON_NATIVE_BCH) {
-      throw new Error('A Cauldron trade must have exactly one BCH side');
+      throw new Error('A DEX trade must have exactly one BCH side');
     }
     if (pool.output.tokenCategory !== demandTokenId) {
       throw new Error('Pool token category does not match demand token');
     }
     return {
+      feeLevel: pool.parameters.feeLevel,
       reserveA: pool.output.amountSatoshis,
       reserveB: pool.output.tokenAmount,
       minReserveA: getMinCauldronReserve(supplyTokenId),
@@ -46,13 +49,14 @@ export function createCauldronPoolPair(
   }
 
   if (demandTokenId !== CAULDRON_NATIVE_BCH) {
-    throw new Error('A Cauldron trade must have exactly one BCH side');
+    throw new Error('A DEX trade must have exactly one BCH side');
   }
   if (pool.output.tokenCategory !== supplyTokenId) {
     throw new Error('Pool token category does not match supply token');
   }
 
   return {
+    feeLevel: pool.parameters.feeLevel,
     reserveA: pool.output.tokenAmount,
     reserveB: pool.output.amountSatoshis,
     minReserveA: getMinCauldronReserve(supplyTokenId),
@@ -90,7 +94,7 @@ function leaveFeeInPoolForTarget(
   target: bigint,
   initial: bigint
 ): { value: bigint; tradeFee: bigint } {
-  const x1 = ((target * 1000n + initial * 3n) / 1003n);
+  const x1 = (target * 1000n + initial * 3n) / 1003n;
   for (const [threshold, candidate] of [
     [0n, x1 + 1n],
     [1n, x1],
@@ -110,7 +114,7 @@ function leaveFeeInPoolForMinTarget(
   target: bigint,
   initial: bigint
 ): { value: bigint; tradeFee: bigint } {
-  const x1 = ((target * 1003n - initial * 3n) / 1000n);
+  const x1 = (target * 1003n - initial * 3n) / 1000n;
   for (const [threshold, candidate] of [
     [0n, x1 + 1n],
     [1n, x1],
@@ -136,7 +140,9 @@ function assertTradeSanity(args: {
   const { pair, nextA, nextB, tradeFee, k } = args;
 
   if (nextB > pair.reserveB) {
-    throw new Error('Invalid Cauldron trade: next reserve exceeds source reserve');
+    throw new Error(
+      'Invalid Cauldron trade: next reserve exceeds source reserve'
+    );
   }
   if (nextA * nextB < k) {
     throw new Error('Invalid Cauldron trade: invariant violated');
@@ -144,7 +150,9 @@ function assertTradeSanity(args: {
 
   if (pair.feePaidInA) {
     if ((nextA - tradeFee) * nextB < k) {
-      throw new Error('Invalid Cauldron trade: fee-adjusted invariant violated');
+      throw new Error(
+        'Invalid Cauldron trade: fee-adjusted invariant violated'
+      );
     }
     if ((nextA - tradeFee - 1n) * nextB >= k) {
       throw new Error('Invalid Cauldron trade: surplus left in pool');
@@ -154,7 +162,9 @@ function assertTradeSanity(args: {
     }
   } else {
     if (nextA * (nextB - tradeFee) < k) {
-      throw new Error('Invalid Cauldron trade: fee-adjusted invariant violated');
+      throw new Error(
+        'Invalid Cauldron trade: fee-adjusted invariant violated'
+      );
     }
     if ((nextA - 1n) * (nextB - tradeFee) >= k) {
       throw new Error('Invalid Cauldron trade: surplus left in pool');
@@ -169,10 +179,88 @@ function assertTradeSanity(args: {
   }
 }
 
+function quoteGuanaco(
+  pair: CauldronPoolPair,
+  level: number,
+  amount: bigint,
+  exactInput: boolean
+): CauldronTrade | null {
+  if (amount <= 0n) return null;
+  const k = pair.reserveA * pair.reserveB;
+  const fee = (delta: bigint) => {
+    const gross = (delta * guanacoBps[level]) / 10000n;
+    return gross - gross / 10n;
+  };
+  let supply: bigint;
+  let demand: bigint;
+  if (exactInput) {
+    supply = amount;
+    const effective = pair.feePaidInA ? supply - fee(supply) : supply;
+    const available = pair.reserveB - ceilDiv(k, pair.reserveA + effective);
+    demand = available;
+    if (!pair.feePaidInA) {
+      let lo = 0n;
+      let hi = available;
+      while (lo < hi) {
+        const mid = (lo + hi + 1n) / 2n;
+        if (mid + fee(mid) <= available) lo = mid;
+        else hi = mid - 1n;
+      }
+      demand = lo;
+    }
+  } else {
+    demand = amount;
+    const remaining =
+      pair.reserveB - demand - (pair.feePaidInA ? 0n : fee(demand));
+    if (remaining <= 0n) return null;
+    const needed = ceilDiv(k, remaining) - pair.reserveA;
+    supply = needed;
+    if (pair.feePaidInA) {
+      while (supply - fee(supply) < needed) supply = needed + fee(supply);
+    }
+  }
+  // The successor must fit BCH supply or CashTokens' signed 64-bit FT limit.
+  const maxInputReserve = pair.feePaidInA
+    ? 2100000000000000n
+    : 0x7fffffffffffffffn;
+  if (
+    supply <= 0n ||
+    demand <= 0n ||
+    pair.reserveB - demand < pair.minReserveB ||
+    pair.reserveA + supply > maxInputReserve
+  )
+    return null;
+  const nextBch = pair.feePaidInA
+    ? pair.reserveA + supply
+    : pair.reserveB - demand;
+  const nextTokens = pair.feePaidInA
+    ? pair.reserveB - demand
+    : pair.reserveA + supply;
+  // The P2SH32 script and token category have fixed serialized lengths.
+  if (
+    nextBch <
+    getDustThreshold({
+      lockingBytecode: new Uint8Array(35),
+      valueSatoshis: nextBch,
+      token: { category: new Uint8Array(32), amount: nextTokens },
+    })
+  )
+    return null;
+  return {
+    supplyTokenId: CAULDRON_NATIVE_BCH,
+    demandTokenId: CAULDRON_NATIVE_BCH,
+    supply,
+    demand,
+    tradeFee: fee(pair.feePaidInA ? supply : demand),
+  };
+}
+
 export function calcCauldronTradeWithTargetDemand(
   pair: CauldronPoolPair,
   demandAmount: bigint
 ): CauldronTrade | null {
+  if (pair.feeLevel !== undefined)
+    return quoteGuanaco(pair, pair.feeLevel, demandAmount, false);
   const k = pair.reserveA * pair.reserveB;
   const preB1 = maxBigInt(pair.minReserveB, pair.reserveB - demandAmount);
   const a1 = ceilDiv(k, preB1);
@@ -216,6 +304,8 @@ export function calcCauldronTradeWithTargetSupply(
   pair: CauldronPoolPair,
   supplyAmount: bigint
 ): CauldronTrade | null {
+  if (pair.feeLevel !== undefined)
+    return quoteGuanaco(pair, pair.feeLevel, supplyAmount, true);
   if (supplyAmount <= 0n) return null;
   const k = pair.reserveA * pair.reserveB;
   let nextA: bigint;
@@ -223,7 +313,8 @@ export function calcCauldronTradeWithTargetSupply(
   let tradeFee: bigint;
 
   if (pair.feePaidInA) {
-    const preA1 = pair.reserveA + supplyAmount - calcCauldronTradeFee(supplyAmount);
+    const preA1 =
+      pair.reserveA + supplyAmount - calcCauldronTradeFee(supplyAmount);
     const b1 = ceilDiv(k, preA1);
     const a1 = ceilDiv(k, b1);
     if (a1 <= pair.reserveA || b1 >= pair.reserveB || b1 < pair.minReserveB) {

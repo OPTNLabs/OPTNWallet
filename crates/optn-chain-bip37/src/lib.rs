@@ -1495,8 +1495,10 @@ pub async fn relay_tx_on_stream<S: AsyncReadExt + AsyncWriteExt + Unpin>(
         return Err("relay transaction bytes do not match txid".into());
     }
     let exchange = async {
+        let announcement = encode_message(magic, "inv", &build_getdata(MSG_TX, &txid));
+        optn_runtime::tx_broadcast::authorize_broadcast_announcement()?;
         stream
-            .write_all(&encode_message(magic, "inv", &build_getdata(MSG_TX, &txid)))
+            .write_all(&announcement)
             .await
             .map_err(|error| format!("inv send failed: {error}"))?;
         let mut transferred = false;
@@ -1505,8 +1507,10 @@ pub async fn relay_tx_on_stream<S: AsyncReadExt + AsyncWriteExt + Unpin>(
             let (cmd, payload) = read_message(stream, magic, io_timeout).await?;
             match cmd.as_str() {
                 "getdata" if !transferred && inventory_contains_tx(&payload, &txid)? => {
+                    let message = encode_message(magic, "tx", raw_tx);
+                    optn_runtime::tx_broadcast::authorize_broadcast_write()?;
                     stream
-                        .write_all(&encode_message(magic, "tx", raw_tx))
+                        .write_all(&message)
                         .await
                         .map_err(|e| format!("tx send failed: {e}"))?;
                     transferred = true;
@@ -1556,6 +1560,25 @@ pub async fn relay_tx_on_stream<S: AsyncReadExt + AsyncWriteExt + Unpin>(
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn expired_merchant_relay_does_not_announce_the_txid() {
+        use optn_runtime::tx_broadcast::{with_merchant_deadline, BroadcastState};
+
+        let raw = [1, 2, 3];
+        let txid = double_sha256(&raw);
+        let (mut client, mut peer) = tokio::io::duplex(4096);
+        let timeout = Duration::from_secs(1);
+        with_merchant_deadline(0, timeout, txid, async {
+            let magic = params_for("chipnet").magic;
+            let result = relay_tx_on_stream(&mut client, magic, &raw, txid, timeout).await;
+            assert!(matches!(result, Err(error) if error.contains("expired")));
+            BroadcastState::Unavailable { txid }
+        })
+        .await;
+        drop(client);
+        assert_eq!(peer.read(&mut [0; 1]).await.unwrap(), 0);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn relay_no_getdata_and_stalled_writes_never_become_observed() {
         let raw = vec![1, 2, 3];

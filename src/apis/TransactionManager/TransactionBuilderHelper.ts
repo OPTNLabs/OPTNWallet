@@ -12,6 +12,7 @@ import { store } from '../../state/store';
 import KeyService from '../../services/KeyService';
 import { PaperWalletSecretStore } from '../../services/PaperWalletSecretStore';
 import { deriveRpaUtxoSigningKey } from '../../services/RpaSpendKeyService';
+import { BroadcastNotSubmitted } from '../../utils/broadcastErrors';
 import { minTokenOutputSats } from '../../utils/tokenOutputSats';
 
 type TransactionBuilderHelperOptions = {
@@ -392,9 +393,30 @@ export default function TransactionBuilderHelper(
     }
   }
 
-  const sendTransaction = async (tx: string) => {
-    // IMPORTANT: do not swallow broadcast errors
-    const txid = await provider.sendRawTransaction(tx);
+  const sendTransaction = async (tx: string, assertAuthorized?: () => void) => {
+    let txid: string;
+    if (assertAuthorized) {
+      const guarded = new ElectrumNetworkProvider(currentNetwork, {
+        manualConnectionManagement: true,
+      });
+      try {
+        try {
+          await guarded.connect();
+          assertAuthorized();
+        } catch (error) {
+          throw new BroadcastNotSubmitted(
+            error instanceof Error
+              ? error.message
+              : 'Payment could not be submitted.'
+          );
+        }
+        txid = await guarded.sendRawTransaction(tx);
+      } finally {
+        await guarded.disconnect().catch(() => false);
+      }
+    } else {
+      txid = await provider.sendRawTransaction(tx);
+    }
 
     if (!txid || typeof txid !== 'string') {
       throw new Error(`Broadcast returned invalid txid: ${String(txid)}`);

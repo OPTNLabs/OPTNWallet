@@ -1,3 +1,4 @@
+import { DexSplit } from '../cauldron/DexSplit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -257,16 +258,15 @@ function localizeMerchantPayError(
       'module.quoteExpired',
       'This quote expired. Enter the amount again.',
     ],
-    'No Cauldron liquidity route is available.': [
+    'No DEX liquidity route is available.': [
       'module.noLiquidity',
       'No liquidity.',
     ],
-    'Current Cauldron liquidity is unavailable. Refresh the quote and try again.':
-      [
-        'module.poolLoadError',
-        'Current Cauldron liquidity is unavailable. Refresh the quote and try again.',
-      ],
-    'The requested amount is no longer available from the current Cauldron liquidity.':
+    'Current DEX liquidity is unavailable. Refresh the quote and try again.': [
+      'module.poolLoadError',
+      'Current DEX liquidity is unavailable. Refresh the quote and try again.',
+    ],
+    'The requested amount is no longer available from the current DEX liquidity.':
       [
         'module.notEnoughLiquidity',
         'Not enough liquidity. Try a smaller amount.',
@@ -516,7 +516,8 @@ function MerchantPaymentDetails({
         <div className="flex items-center justify-between gap-3">
           <span className="wallet-muted">Exchange route</span>
           <span className="font-medium wallet-text-strong">
-            {paymentRequest.routePoolCount > 0 ? 'Cauldron' : 'Direct'}
+            {paymentRequest.routeDexLabel ??
+              (paymentRequest.routePoolCount > 0 ? 'DEX' : 'Direct')}
           </span>
         </div>
         <div className="flex items-center justify-between gap-3">
@@ -876,6 +877,12 @@ export default function MerchantPayApp({
     ].filter((value): value is string => Boolean(value));
     const now = Date.now();
     setDraftQuote({
+      exactTokenDemand:
+        merchantAsset === 'token' &&
+        incomingAsset === 'bch' &&
+        conversionBps === 10_000n
+          ? selectedAmountAtomic
+          : undefined,
       createdAt: now,
       expiresAt: now + REQUEST_TTL_MS,
       merchantReceivesAtomic: merchantTokenAmount,
@@ -1285,6 +1292,12 @@ export default function MerchantPayApp({
           : null,
       ].filter((value): value is string => Boolean(value));
       const refreshedQuote: MerchantQuotePreview = {
+        exactTokenDemand:
+          merchantAsset === 'token' &&
+          incomingAsset === 'bch' &&
+          conversionBps === 10_000n
+            ? selectedAmountAtomic
+            : undefined,
         createdAt: now,
         expiresAt: now + REQUEST_TTL_MS,
         merchantReceivesAtomic: merchantTokenAmount,
@@ -1755,6 +1768,7 @@ export default function MerchantPayApp({
                     ) : null}
                   </div>
 
+                  {draftQuote && <DexSplit trades={draftQuote.trades} />}
                   <CopyActionButton
                     label={
                       creatingRequest
@@ -1957,7 +1971,7 @@ export default function MerchantPayApp({
                             ? addonT('module.new', 'New payment')
                             : addonT('module.cancelRequest', 'Cancel request')
                       }
-                      onClick={handleNewPayment}
+                      onClick={() => handleNewPayment(paymentDetected)}
                       variant={paymentDetected ? 'primary' : 'secondary'}
                       compact
                       className="col-span-2 sm:col-span-1"

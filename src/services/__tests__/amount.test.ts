@@ -11,6 +11,8 @@ describe('Cauldron amount helpers', () => {
   it('parses atomic decimal input', () => {
     expect(parseDecimalToAtomic('12.34', 2)).toBe(1234n);
     expect(parseDecimalToAtomic('12.340', 2)).toBeNull();
+    for (const decimals of [-1, 2.5, 19, Infinity])
+      expect(parseDecimalToAtomic('1', decimals)).toBeNull();
   });
 
   it('parses BCH input to sats', () => {
@@ -19,14 +21,20 @@ describe('Cauldron amount helpers', () => {
 
   it('sanitizes and clamps decimal input while preserving display formatting', () => {
     expect(
-      sanitizeDecimalInput('1,2.3x4', 4, 12345n, (value, decimals) =>
-        `${value.toString()}.${'0'.repeat(decimals)}`
+      sanitizeDecimalInput(
+        '1,2.3x4',
+        4,
+        12345n,
+        (value, decimals) => `${value.toString()}.${'0'.repeat(decimals)}`
       )
     ).toBe('1.234');
 
     expect(
-      sanitizeDecimalInput('999.999', 2, 1234n, (value, decimals) =>
-        `${value.toString()}.${'0'.repeat(decimals)}`
+      sanitizeDecimalInput(
+        '999.999',
+        2,
+        1234n,
+        (value, decimals) => `${value.toString()}.${'0'.repeat(decimals)}`
       )
     ).toBe('1234.00');
   });

@@ -22,6 +22,24 @@ beforeEach(() => {
 });
 
 describe('desktop broadcast handoff', () => {
+  it('refuses an authorization that expired during session lookup', async () => {
+    let authorized = true;
+    mocks.invoke.mockImplementationOnce(async () => {
+      authorized = false;
+      return { active: 'wallet.optn', legacy_source_id: 7, epoch: 4 };
+    });
+    const result = await submitSignedTransaction('0200', 7, 2, 'chipnet', {
+      check() {
+        if (!authorized) throw new Error('Proposal expired.');
+      },
+    });
+    expect(result).toMatchObject({
+      status: 'deferred',
+      message: 'Proposal expired.',
+    });
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
   it('names the missing engine session instead of a generic failure', async () => {
     // A watch-only wallet the engine never opened: the SeedCash report.
     mocks.invoke.mockResolvedValueOnce({
@@ -82,6 +100,31 @@ describe('desktop broadcast handoff', () => {
     });
     expect(mocks.invoke).toHaveBeenLastCalledWith('optn_wallet_broadcast', {
       request: { wallet_id: 7, epoch: 4, network: 'chipnet', raw_hex: '0200' },
+    });
+  });
+
+  it('passes the merchant deadline to the native broadcaster', async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({
+        active: 'wallet.optn',
+        legacy_source_id: 7,
+        epoch: 4,
+      })
+      .mockResolvedValueOnce({ txid: 'ab', status: 'accepted', message: null });
+    const check = vi.fn();
+    await submitSignedTransaction('0200', 7, 2, 'chipnet', {
+      check,
+      expiresAt: 12345,
+    });
+    expect(check).toHaveBeenCalledOnce();
+    expect(mocks.invoke).toHaveBeenLastCalledWith('optn_wallet_broadcast', {
+      request: {
+        wallet_id: 7,
+        epoch: 4,
+        network: 'chipnet',
+        raw_hex: '0200',
+        expires_at_ms: 12345,
+      },
     });
   });
 

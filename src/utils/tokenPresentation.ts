@@ -44,11 +44,23 @@ function pickString(...values: Array<string | null | undefined>): string {
 
 function pickNumber(...values: Array<number | null | undefined>): number {
   for (const value of values) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-    return Math.max(0, Math.trunc(value));
+    if (
+      typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= 0 &&
+      value <= 18
+    )
+      return value;
   }
   return 0;
 }
+
+const GUA_CATEGORY =
+  '742a7585d0d5cb35b2a45d26425e23b059b72e82d7036dd97e85da5ab57a8d6c';
+
+// Offline copy of the GUA BCMR icon, keyed by its immutable IPFS content ID.
+const GUA_BCMR_ICON =
+  'bafkreib6ftaka4cs7v6vcnxvdb23bnwx64lq5z57v6nx4llwi47lzblite';
 
 export function shortTokenCategory(category: string): string {
   return shortenHash(String(category ?? '').trim(), 4, 4);
@@ -58,7 +70,7 @@ export function formatAtomicTokenAmount(
   amount: bigint | number | string,
   decimals = 0
 ): string {
-  const normalizedDecimals = Math.max(0, Math.trunc(decimals));
+  const normalizedDecimals = pickNumber(decimals);
   if (normalizedDecimals <= 0) {
     return typeof amount === 'bigint' ? amount.toString() : String(amount);
   }
@@ -144,15 +156,26 @@ export function resolveTokenPresentation(
   const fallbackIconUri = pickString(fallback?.iconUri);
   const fallbackDecimals = pickNumber(fallback?.decimals);
 
-  const name = hasSnapshot
-    ? pickString(metadata?.name, fallbackName)
-    : fallbackName;
+  const isGua = normalizedCategory.toLowerCase() === GUA_CATEGORY;
+  const name =
+    [
+      hasSnapshot && metadata?.snapshot?.name,
+      hasSnapshot && metadata?.name,
+      isGua ? 'Guanaco' : fallbackName,
+    ].find(
+      (value): value is string =>
+        typeof value === 'string' &&
+        !!value.trim() &&
+        value.trim().toLowerCase() !== normalizedCategory.toLowerCase()
+    ) || (isGua ? 'Guanaco' : '');
   const symbol = hasSnapshot
     ? pickString(metadata?.symbol, fallbackSymbol)
     : fallbackSymbol;
-  const decimals = hasSnapshot
-    ? pickNumber(metadata?.decimals, fallbackDecimals)
-    : fallbackDecimals;
+  // Placeholder snapshots and market rows can represent unknown precision as zero.
+  const decimals = isGua
+    ? 4 // Verified GUA BCMR denomination.
+    : pickNumber(hasSnapshot ? metadata?.decimals : null, fallbackDecimals);
+  const registeredIcon = pickString(metadata?.snapshot?.uris?.icon);
   // A runtime identity shows only an image the host fetched under the wallet's
   // transport policy; a URI there would make the webview contact its host.
   const iconUri = metadata?.identityStatus
@@ -162,6 +185,8 @@ export function resolveTokenPresentation(
     : hasSnapshot
       ? pickString(metadata?.iconUri, fallbackIconUri) || null
       : fallbackIconUri || null;
+  const useCachedGuaIcon =
+    isGua && (registeredIcon === `ipfs://${GUA_BCMR_ICON}` || !registeredIcon);
 
   const primaryLabel = pickString(name, symbol, shortCategory);
   const secondaryLabel = name && symbol && name !== symbol ? symbol : null;
@@ -185,7 +210,11 @@ export function resolveTokenPresentation(
     name,
     symbol,
     decimals,
-    iconUri,
+    iconUri: useCachedGuaIcon
+      ? '/assets/images/gua-token.svg'
+      : (!metadata?.identityStatus && isGua && registeredIcon) ||
+        iconUri ||
+        null,
     statusLabel,
     statusTone,
     hasSnapshot,
