@@ -1,4 +1,5 @@
-import { withTimeout } from '../../../services/cauldron/withTimeout';
+import { withTimeout } from '../../../utils/withTimeout';
+import { POOL_REFRESH_TIMEOUT_MS } from '../cauldron/refreshBudget';
 import {
   routeDexLabel,
   routeProtocolCharge,
@@ -531,7 +532,7 @@ export async function buildMerchantPaymentRequest(params: {
             network: params.currentNetwork,
             tokenId: params.selectedStablecoin.tokenId,
           }),
-          15_000,
+          POOL_REFRESH_TIMEOUT_MS,
           'DEX pool refresh'
         );
       } catch (error) {

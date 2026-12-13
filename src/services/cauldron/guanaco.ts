@@ -1,4 +1,3 @@
-import { getGuanacoApiBaseUrl } from './config';
 import { binToHex, encodeDataPush, hash256, hexToBin } from '@bitauth/libauth';
 import type { CauldronPool, CauldronPoolTrade } from './types';
 
@@ -126,7 +125,7 @@ export async function readGuanacoPools(
       if (category) query.set('category', category);
       if (snapshot) query.set('snapshot', snapshot);
       const response = await fetch(
-        getGuanacoApiBaseUrl() + '/v1/pools?' + query,
+        'https://api.guanaco.fi/v1/pools?' + query,
         {
           signal: controller.signal,
           credentials: 'omit',

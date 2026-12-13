@@ -1,5 +1,6 @@
 // src/apis/TransactionManager/TransactionManager.ts
 
+import { requiresFreshAuthorization } from '../../services/outboundAuthorization';
 import { store } from '../../state/store';
 import { addTxOutput } from '../../state/slices/transactionBuilderSlice';
 import ElectrumService from '../../services/ElectrumService';
@@ -255,8 +256,7 @@ export default function TransactionManager() {
     if (
       priorAttempt &&
       !authorization &&
-      (priorAttempt.requiresAuthorization ||
-        priorAttempt.sourceLabel === 'Merchant Pay')
+      requiresFreshAuthorization(priorAttempt)
     ) {
       return {
         txid: priorAttempt.txid,

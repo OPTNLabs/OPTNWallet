@@ -18,16 +18,44 @@ struct MerchantWriteDeadline {
 
 tokio::task_local! { static MERCHANT_WRITE: MerchantWriteDeadline; }
 
-/// Providers call this at the transaction write, after connection setup and serialization.
+/// The submission window is half open: the deadline itself is already expired.
+pub fn remaining_submission_time(
+    expires_at_ms: u64,
+    now: std::time::Duration,
+) -> Result<std::time::Duration, &'static str> {
+    std::time::Duration::from_millis(expires_at_ms)
+        .checked_sub(now)
+        .filter(|remaining| !remaining.is_zero())
+        .ok_or("This merchant transaction proposal has expired.")
+}
+
+impl MerchantWriteDeadline {
+    fn authorize_at(&self, now: std::time::Duration) -> Result<(), &'static str> {
+        remaining_submission_time(self.expires_at_ms, now)?;
+        Ok(())
+    }
+
+    fn authorize_now(&self) -> Result<(), &'static str> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| "System clock is unavailable.")?;
+        self.authorize_at(now)
+    }
+}
+
+/// Announcing a txid must respect expiry but does not submit transaction bytes.
+pub fn authorize_broadcast_announcement() -> Result<(), &'static str> {
+    MERCHANT_WRITE
+        .try_with(MerchantWriteDeadline::authorize_now)
+        .unwrap_or(Ok(()))
+}
+
+/// Call immediately before handing transaction bytes to the transport.
+/// Some transports perform connection setup inside the send operation.
 pub fn authorize_broadcast_write() -> Result<(), &'static str> {
     MERCHANT_WRITE
         .try_with(|deadline| {
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_err(|_| "System clock is unavailable.")?;
-            if now.as_millis() >= u128::from(deadline.expires_at_ms) {
-                return Err("This merchant transaction proposal has expired.");
-            }
+            deadline.authorize_now()?;
             deadline
                 .attempted
                 .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -273,6 +301,18 @@ async fn guard_submission(
 mod tests {
     use super::*;
 
+    #[test]
+    fn merchant_authorization_excludes_the_deadline() {
+        let deadline = MerchantWriteDeadline {
+            expires_at_ms: 4000,
+            attempted: std::sync::atomic::AtomicBool::new(false),
+        };
+        let at = |ms| deadline.authorize_at(std::time::Duration::from_millis(ms));
+        assert!(at(3999).is_ok());
+        assert!(at(4000).is_err());
+        assert!(at(4001).is_err());
+    }
+
     #[tokio::test]
     async fn expired_wait_is_uncertain_only_if_a_write_was_attempted() {
         for attempted in [false, true] {
@@ -281,6 +321,7 @@ mod tests {
                 std::time::Duration::from_millis(10),
                 [0; 32],
                 async {
+                    authorize_broadcast_announcement().unwrap();
                     if attempted {
                         authorize_broadcast_write().unwrap();
                     }

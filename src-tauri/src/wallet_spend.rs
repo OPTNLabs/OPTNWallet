@@ -220,10 +220,7 @@ fn submission_window(
     let now = now
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| "System clock is unavailable.".to_string())?;
-    std::time::Duration::from_millis(expires_at_ms)
-        .checked_sub(now)
-        .filter(|remaining| !remaining.is_zero())
-        .ok_or_else(|| "This merchant transaction proposal has expired.".to_string())
+    optn_runtime::tx_broadcast::remaining_submission_time(expires_at_ms, now).map_err(str::to_owned)
 }
 
 /// Relay the exact signed BCH/CashToken bytes reviewed in the retained UI.

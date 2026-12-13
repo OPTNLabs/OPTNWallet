@@ -72,7 +72,11 @@ describe('Cauldron live preflight helpers', () => {
         network: Network.MAINNET,
         tokenId: 'ab'.repeat(32),
       });
-      await vi.advanceTimersByTimeAsync(3500);
+      const settled = vi.fn();
+      void result.then(settled);
+      await vi.advanceTimersByTimeAsync(3499);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       expect(await result).toEqual([]);
     } finally {
       vi.useRealTimers();

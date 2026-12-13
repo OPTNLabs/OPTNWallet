@@ -1,3 +1,4 @@
+import { requiresFreshAuthorization } from './outboundAuthorization';
 import localForage from 'localforage';
 import { isDeterministicBroadcastError } from '../utils/broadcastErrors';
 import { binToHex, hexToBin } from '../utils/hex';
@@ -485,7 +486,7 @@ const OutboundTransactionTracker = {
     // Tor-only transactions have their own native relay path. Sending one
     // through the ordinary transaction manager would link the Fusion to the
     // wallet's normal network identity.
-    if (record.requiresAuthorization || record.sourceLabel === 'Merchant Pay')
+    if (requiresFreshAuthorization(record))
       return false;
     if (record.privacyRoute === 'tor-only') return false;
     if (record.state !== 'submitted') return false;

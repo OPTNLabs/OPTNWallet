@@ -1,4 +1,5 @@
-import { withTimeout } from '../../../services/cauldron/withTimeout';
+import { withTimeout } from '../../../utils/withTimeout';
+import { SNAPSHOT_TIMEOUT_MS } from './refreshBudget';
 import { binToHex, hexToBin } from '@bitauth/libauth';
 
 import type { AddonSDK } from '../../../services/AddonsSDK';
@@ -395,7 +396,7 @@ export async function fetchCurrentCauldronPools(args: {
 }): Promise<CauldronPool[]> {
   const service = getCauldronSubscriptionService(args.network);
   let livePools: CauldronPool[] = [];
-  const snapshotDeadline = Date.now() + 3500;
+  const snapshotDeadline = Date.now() + SNAPSHOT_TIMEOUT_MS;
   const snapshot = fetchNormalizedCauldronPools(
     args.network,
     undefined,

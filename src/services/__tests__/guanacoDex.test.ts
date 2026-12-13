@@ -188,6 +188,27 @@ it('builds creation and owner withdrawal templates for every tier', () => {
     expect(small.settlementOutputs[1].valueSatoshis).toBe(
       BigInt(funding.utxo.amount) - small.estimatedFeeSatoshis
     );
+    const boundary = 1000n + small.estimatedFeeSatoshis;
+    const withdrawAt = (amountSatoshis: bigint, amount = funding.utxo.amount) =>
+      buildCauldronPoolWithdrawRequest({
+        pool: { ...p, output: { ...p.output, amountSatoshis } },
+        ownerInput: {
+          ...funding,
+          utxo: { ...funding.utxo, amount, value: amount },
+        },
+        recipientAddress: address,
+      });
+    for (const contribution of [0n, 1n]) {
+      const result = withdrawAt(boundary - contribution);
+      expect(result.estimatedFeeSatoshis).toBe(small.estimatedFeeSatoshis);
+      expect(result.settlementOutputs.map((o) => o.valueSatoshis)).toEqual([
+        1000n,
+        BigInt(funding.utxo.amount) - contribution,
+      ]);
+    }
+    expect(() => withdrawAt(1000n, 1)).toThrow(
+      'Owner BCH input is insufficient'
+    );
     expect(withdraw.sourceOutputs[0].lockingBytecode).toEqual(
       built.poolOutput.lockingBytecode
     );
@@ -368,6 +389,28 @@ it('finds the largest executable token sale even if fees prevent reaching the re
     calcCauldronTradeWithTargetDemand(pair, liquidity.maxDemand + 1n)
   ).toBeNull();
 });
+// A P2SH32 successor needs 3 sats per byte, including the 1/3/5-byte FT amount.
+it.each([
+  [252n, 681n],
+  [253n, 687n],
+  [65535n, 687n],
+  [65536n, 693n],
+])(
+  'pins the dust boundary for %s successor token units',
+  (units, threshold) => {
+    const p = pool(1, 0);
+    p.output.amountSatoshis = 546n;
+    // At this supply the fee rounds to zero and ceil(k / threshold) = units.
+    p.output.tokenAmount = (units * threshold) / 546n;
+    const pair = createCauldronPoolPair(p, 'bch', token);
+    const supply = threshold - 546n;
+    const trade = calcCauldronTradeWithTargetSupply(pair, supply);
+    expect(trade?.supply).toBe(supply);
+    expect(trade?.demand).toBe(p.output.tokenAmount - units);
+    expect(calcCauldronTradeWithTargetSupply(pair, supply - 1n)).toBeNull();
+  }
+);
+
 it('rejects a dust successor while allowing a larger swap from the same pool', () => {
   const p = pool(1, 0);
   p.output.amountSatoshis = 546n;

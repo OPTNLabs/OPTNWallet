@@ -4614,19 +4614,16 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
     });
   };
 
-  const marketSelection = useMemo(
-    () => ({ active: true }),
-    [selectedTokenId, currentNetwork, walletContext.walletId]
-  );
+  const marketGeneration = useRef(0);
   useLayoutEffect(() => {
-    marketSelection.active = true;
     return () => {
-      marketSelection.active = false;
+      marketGeneration.current += 1;
     };
-  }, [marketSelection]);
+  }, [selectedTokenId, currentNetwork, walletContext.walletId]);
   const refreshCauldronState = async (
     suppressedPoolIds = suppressedWalletPoolIds
   ) => {
+    const generation = marketGeneration.current;
     setWalletPoolsRefreshing(true);
     try {
       const [addresses, cauldronAddresses] = await Promise.all([
@@ -4696,7 +4693,7 @@ const CauldronSwapApp: React.FC<CauldronSwapAppProps> = ({ sdk, app }) => {
         );
       }
 
-      if (selectedTokenId && marketSelection.active) {
+      if (selectedTokenId && generation === marketGeneration.current) {
         setPools(refreshedPools);
         setLivePools([]);
       }
