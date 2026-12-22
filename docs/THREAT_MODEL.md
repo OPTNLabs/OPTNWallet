@@ -159,7 +159,7 @@ If the integrated Tor binary or system Tor is compromised.
 **Mitigation:**
 - System Tor is preferred over built-in Tor (reduces attack surface)
 - Server-path blame proofs are ECDH-encrypted to per-component
-  communication keys (`src-tauri/src/fusion/encrypt.rs`)
+  communication keys (`crates/optn-fusion/src/encrypt.rs`)
 - P2P named blame is a verifiable `blame` report, not an abort-forced
   opening; peers reject unverifiable accusations
 - The integrated Tor process is sandboxed and only has access to the
@@ -173,7 +173,7 @@ Layer roles (what each is *for*): [p2p-cashfusion-privacy-layers.md](./p2p-cashf
 
 **Used for:** Transaction input signing, blind signature scheme
 
-**Implementation:** `src-tauri/src/fusion/schnorr.rs`
+**Implementation:** `crates/optn-core/src/fusion/schnorr.rs`
 
 **Properties:**
 - Challenge: `e = sha256(R.x || compressed(P) || msg32)`
@@ -207,7 +207,7 @@ request to the final signature.
 **Used for:** Hiding component amounts while allowing homomorphic balance
 verification
 
-**Implementation:** `src-tauri/src/fusion/pedersen.rs`
+**Implementation:** `crates/optn-core/src/fusion/pedersen.rs`
 
 **Commitment:** `commit(amount, nonce) = amount*H + nonce*G`
 
@@ -247,7 +247,7 @@ specific participants. This is **not** the P2P `blame` report
 (that is a verifiable control-plane message; abort does not open
 identity).
 
-**Implementation:** `src-tauri/src/fusion/encrypt.rs`
+**Implementation:** `crates/optn-fusion/src/encrypt.rs`
 
 **Scheme:** ECIES with:
 - ECDH: `key = sha256(compressed(privkey * recipient_pubkey))`

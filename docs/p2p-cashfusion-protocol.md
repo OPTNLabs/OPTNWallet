@@ -16,7 +16,7 @@ behaviour, and safety gates.
 | [cashfusion-implementation-scope.md](./cashfusion-implementation-scope.md) | Ship status — **both** P2P and classic server paths **done**               |
 | [p2p-cashfusion-knobs.md](./p2p-cashfusion-knobs.md)                       | Internal protocol floors/caps/timings — **not** wallet settings            |
 | [p2p-cashfusion-faq.md](./p2p-cashfusion-faq.md)                           | Short answers (missing signature, blame, onion, shrink, 0-conf)            |
-| Source under `src/platform/desktop/nostr/` + `FusionP2pService.ts`         | Normative behaviour                                                        |
+| Source under `crates/optn-fusion/src/p2p/` and `src/platform/desktop/nostr/` | Normative behaviour (Rust runs the rounds; TypeScript is its parity peer)   |
 
 **Design goal (non-negotiable, and met in code):** P2P is a **different
 transport**, not a weaker protocol. Cryptography that server CashFusion uses
@@ -46,15 +46,15 @@ Bitcoin Cash network (Chipnet for development dogfood).
 | Pedersen commits (TS)                                              | `fusionPedersen.ts`                                                                 |
 | Protocol knobs (min/safe/max, tiers, gather/onion budgets)         | `fusionKnobs.ts` — [knobs.md](./p2p-cashfusion-knobs.md), **not** wallet UI          |
 | Phase budgets / server parity timing                               | `fusionTiming.ts`                                                                   |
-| Auto policy (cooldown, rendezvous tick)                            | `fusionAutoEngine.ts`                                                               |
-| Per-coin fuse depth (rounds-per-coin)                              | `fusionCoinDepth.ts`, `FusionCompletionService.ts`                                  |
-| Cross-window lease + Auto cooldown stamp                           | `fusionWalletLease.ts`                                                              |
-| Outer runner (manual + Auto; same path)                            | `FusionRunnerService.ts`                                                            |
-| Wallet / Tor / gather / completion                                 | `FusionP2pService.ts`                                                               |
-| Auto clock + UTXO wake                                             | `useAutoFusion.ts`                                                                  |
+| Auto policy (cooldown, rendezvous tick)                            | `crates/optn-app/src/fusion.rs`                                                     |
+| Per-coin fuse depth (rounds-per-coin)                              | `crates/optn-core/src/fusion/depth.rs`; renderer copy in `fusionCoinDepth.ts`       |
+| Coin choice; holding coins for a round                             | `crates/optn-core/src/fusion/coin_selection.rs`; `crates/optn-runtime/src/coin_holds.rs` |
+| Outer loop (manual + Auto; same path)                              | `crates/optn-fusion-native/src/driver.rs`; the desktop starts it from `FusionRunnerService.ts` |
+| Wallet / Tor / gather / completion                                 | `crates/optn-fusion-native/src/p2p_round.rs`                                        |
+| Auto start in the renderer                                         | `useAutoFusion.ts`                                                                  |
 | UI (P2P panel, Auto controls)                                      | `P2pFusionTransportPreview.tsx`, `AutoFusionControls.tsx`, `CashFusionSettings.tsx` |
 | The same protocol in Rust (pure state machines, no I/O)           | `crates/optn-fusion/src/p2p/` — interop vectors both ways: `test-vectors/p2p-fusion.json` (TS → Rust), `test-vectors/p2p-fusion-rust.json` (Rust → TS) |
-| Rust host over Nostr and Tor (CLI, docker lab)                    | `crates/optn-fusion-native/src/p2p_round.rs` — `optn fusion --p2p`, `OPTN_FUSION_MODE=p2p` in `packages/docker-dev` |
+| Rust host over Nostr and Tor (desktop, CLI, docker lab)            | `crates/optn-fusion-native/src/p2p_round.rs` — `optn fusion --p2p`, `OPTN_FUSION_MODE=p2p` in `packages/docker-dev` |
 
 Protocol message version: **`ROUND_MSG_VERSION = 4`** (`fusionRound.ts`).
 Version 4 is incompatible with v3/v2 and rejects other versions.
@@ -114,8 +114,9 @@ independently verifies the assembled template (`verifyFusionSafety` + BCH VM)
 before signing **only its own inputs**.
 
 Server-based CashFusion and P2P share the **wallet outer loop** (manual/Auto
-start, live UTXO refresh, fuse depth, cooldown, cross-window lease) via
-`FusionRunnerService`. They do **not** share the on-wire protocol.
+start, live UTXO refresh, fuse depth, cooldown, coin holds) in
+`crates/optn-fusion-native/src/driver.rs`. They do **not** share the on-wire
+protocol.
 
 ---
 
@@ -153,7 +154,7 @@ locally. Production discovery remains Nostr over Tor.
 
 ### 3.3 Soft vs strict live peers
 
-Gather maintains two views (`FusionP2pService.collectRolling`):
+Gather maintains two views (`p2p_round.rs`, `collectRolling` in `fusion.ts`):
 
 | View       | Rule                                                  | Use                               |
 | ---------- | ----------------------------------------------------- | --------------------------------- |
@@ -194,7 +195,7 @@ constants, not CashFusion wallet settings.
 | `minSafePlayers`            | **4**  | ACK-shrink / coordinator failover floor (onion still needs ≥3)   |
 | `maxPlayers`                | **10** | Cap per round                                                    |
 | Onion floor                 | **3**  | Mix-net needs ≥2 peelers                                         |
-| `CREDENTIAL_SLOTS_PER_PEER` | **16** | Max inputs per peer per round                                    |
+| `CREDENTIAL_SLOTS_PER_PEER` | **24** | Per peer per round: at most 6 outputs and 18 inputs              |
 
 Gather **locks at 6**. If two peers miss ACK (or the coordinator vanishes
 before start), the remainder may **re-propose** the exact ACKed set if it is
@@ -248,6 +249,7 @@ pick a key offline that always wins without knowing who else will join.
 | ---------------- | -------------------- | -------------------------------------------------------------- |
 | `round_proposal` | Would-be coordinator | Offers `session`, `network`, `tier`, `epoch`, `participants[]` |
 | `round_ack`      | Every proposed peer  | Accepts that proposal                                          |
+| `round_shrink`   | Coordinator          | Names the ACKed remainder that goes on after a missing ACK     |
 | `round_start`    | Coordinator          | Locks the set; everyone proceeds to `runFusionRound`           |
 | `abort`          | Anyone               | Ends the attempt with a reason                                 |
 
@@ -280,11 +282,12 @@ Source of truth: `runFusionRound` → `runCoordinator` / `runParticipant` in
 | `P2P_MISSING_OUTPUTS_ONION_MS`     | **36s**       | Per peel hop (`missingOutputsOnionMs`)            |
 | `P2P_COMPONENT_JITTER_MS`          | **30–250 ms** | Per-component send jitter                         |
 | Onion declare / output resends     | bounded       | Tor drop recovery without open-ended spam         |
-| `P2P_SIG_RESEND_MS`                | **1.5s**      | Signature re-send                                 |
+| `P2P_SIG_RESEND_MS`                | **1.5s**      | Signature re-send, one per message, never over a pass still going out |
 
 ### Phase A — Credential parameters (coordinator = issuer)
 
-1. Coordinator creates `BlindIssuer.create(participants.length * 16)`.
+1. Coordinator creates an issuer with `participants × 24` one-shot nonces
+   (`totalCredentialSlots`).
 2. Self-issues credentials for **its own** inputs (same crypto path).
 3. Self-checks Pedersen balance for its contribution.
 4. Sends every other peer `credential_params` (`roundPubkey`,
@@ -292,7 +295,7 @@ Source of truth: `runFusionRound` → `runCoordinator` / `runParticipant` in
    requested credentials (Tor gift-wrap often drops the first delivery).
 
 Slot layout: peers sorted lexicographically by pubkey; peer at sorted index
-`i` owns slots `[i*16, i*16 + 16)`.
+`i` owns slots `[i*24, i*24 + 24)`.
 
 ### Phase B — Credential request (every non-coordinator peer)
 
@@ -301,15 +304,15 @@ Each peer:
 1. Builds **Pedersen** commitments for every input and output component
    (signed amounts: input `+value − fee`, output `−(value + fee)`), using
    Electron Cash size/fee formulas shared with `fusionRound.ts`.
-2. For each **input**, builds a `BlindSignatureRequest` over:
+2. For each **input**, builds a `BlindSignatureRequest` over the Electron Cash
+   component with its salt commitment, protobuf-encoded:
 
 ```text
-msg = SHA256( UTF-8(
-  "optn-p2p-input-v1|{prevTxid}|{prevIndex}|{value}|{pubkey}"
-) )
+msg = SHA256( serialized EC Component { salt_commitment, input } )
 ```
 
-(all hex fields lowercased in the payload).
+(`inputComponentBlindMessage` in `fusionComponentV4.ts`, `p2p_component.rs`).
+Outputs are bound the same way in Phase D.
 
 3. Sends `credential_request` with blinded challenges + Pedersen fields.
 
@@ -335,8 +338,9 @@ Peer unblinds to a 64-byte BCH Schnorr signature and verifies it under
 **Inputs** (with credential sigs, jittered):
 
 Each `inputs` message is published under a **throwaway key** on a one-shot
-Tor circuit — same isolation as outputs. The coordinator does not take
-`from` as identity. Admission is the blind credential (`acceptInputs`).
+Tor circuit — same isolation as outputs — and carries **one** input. The
+coordinator does not take `from` as identity. Admission is the blind
+credential (`acceptInputs`).
 Assembly cannot proceed until every accepted input is credentialed.
 
 **Outputs (onion only — no direct/2-party path)**
@@ -378,9 +382,12 @@ Cash obtains from a separate covert connection per component. Subscriptions
 keep the persistent pools; only publishing is one-shot.
 
 Control plane stays named: ACK, `credential_request` (quota + Pedersen),
-ready, abort. That is **how many**, not **which UTXO**. Signatures use a
-throwaway key so a round-key signature batch cannot re-group anonymous
-inputs. A generic abort does **not** restore an accused key via
+ready, abort. That is **how many**, not **which UTXO**. Signatures go out like
+inputs: one per message, each under its own throwaway key and circuit and after
+its own delay, first send and re-send alike. A message signing several inputs,
+or a burst of them, would re-group anonymous inputs whatever key sealed it.
+What is left is timing: a peer's messages still fall within one short window,
+which overlaps with the other peers' windows. A generic abort does **not** restore an accused key via
 control-plane disclosures. A dead round stays unnamed.
 
 ### Phase E — Assemble, verify, sign
@@ -390,8 +397,8 @@ control-plane disclosures. A dead round stays unnamed.
 2. Sends `assembled` with full input/output lists to every peer.
 3. Every peer runs `verifyFusionSafety` (own outputs present, fee bounds, etc.)
    then `signMyInputs` (SIGHASH_ALL|FORKID = `0x41`) **only for own keys**.
-4. Peers return `signature` sets; coordinator checks the outpoint set, merges
-   sigs, runs full BCH VM verification before broadcast.
+4. Peers return their signatures one per message; coordinator checks each
+   outpoint against the template, merges sigs, runs full BCH VM verification before broadcast.
 
 If any assembled input is never signed, the coordinator keeps re-sending
 `assembled` and then the round **times out and aborts**. No tx is broadcast.
@@ -405,8 +412,8 @@ CoinJoin. See [FAQ](./p2p-cashfusion-faq.md).
 3. Peers **also** broadcast after a random 2–8 s jitter so a dead coordinator
    connection cannot strand a fully signed CoinJoin.
 
-Post-broadcast: `FusionCompletionService.completeFusionBroadcast` tracks the
-outbound tx, refreshes UTXOs, and **records fuse depth** for Auto stopping.
+Post-broadcast: the driver waits until the network shows the transaction, then
+**records fuse depth** for Auto stopping.
 
 ---
 
@@ -419,17 +426,18 @@ usually `session`.
 | --------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | `round_proposal`      | → peers                              | `network`, `tier`, `epoch`, `participants`                                                          |
 | `round_ack`           | → coordinator                        | `network`, `tier`, `epoch`                                                                          |
+| `round_shrink`        | coordinator → ACKed peers            | `network`, `tier`, `epoch`, `remaining` (the ACKed set that goes on)                                |
 | `round_start`         | → peers                              | `network`, `tier`, `epoch`, `participants`                                                          |
 | `credential_params`   | coordinator → peers                  | `roundPubkey`, `blindNoncePoints[]`                                                                 |
 | `credential_request`  | peer → coordinator                   | `inputCount`, `outputCount`, `requests[]`, `amountCommitments[]`, `pedersenTotalNonce`, `excessFee` |
 | `credential_response` | coordinator → peer                   | `responses[]`                                                                                       |
-| `inputs`              | peer → coordinator                   | `inputs[]`, `credentialSigs[]` (parallel, required)                                                 |
+| `inputs`              | peer → coordinator                   | `inputs[]`, `credentialSigs[]`, `saltCommitments[]` (parallel, required; one input per message)     |
 | `outputs`             | anonymous final peeler → coordinator | `outputs[]`, each with canonical output, serial, and blind credential                               |
 | `onion_declare`       | peer → peelers                       | `outputCount`                                                                                       |
 | `onion_output`        | peer → next peeler                   | `onion` (base64), `mixOrder[]`                                                                      |
 | `components_ready`    | peer → coordinator                   | (session only)                                                                                      |
 | `assembled`           | coordinator → peers                  | `inputs[]`, `outputs[]`                                                                             |
-| `signature`           | peer → coordinator                   | `sigs[]` (`prevTxid`, `prevIndex`, `unlockingBytecode`)                                             |
+| `signature`           | peer → coordinator                   | `sigs[]` (`prevTxid`, `prevIndex`, `unlockingBytecode`); sent with one signature per message        |
 | `final`               | coordinator → peers                  | `txid`, `txHex`                                                                                     |
 | `abort`               | any                                  | `reason` (≤240 chars)                                                                               |
 | `blame`               | any (verifiable)                     | `accused`, `code`, `evidence` — **prove-or-don't-blame** (hard crypto only)                          |
@@ -503,16 +511,20 @@ the peer’s declared excess fee.
 
 ## 8. Wallet outer loop (shared by manual + Auto)
 
-Both **Start P2P** and **Auto** call `startFusionRound` → `runP2pFusion`. There
-is one spending path so cooldowns, depth, and leases cannot diverge.
+Both **Start P2P** and **Auto** run the shared Rust driver
+(`crates/optn-fusion-native/src/driver.rs`); the desktop starts it with
+`startFusionRound`. There is one spending path so cooldowns, depth, and coin
+holds cannot diverge.
 
 ### 8.1 Pre-round coin selection
 
-1. Exclusive Electrum UTXO refresh (`reconcileActiveWalletUtxosForSpend`).
-2. Drop CashToken UTXOs.
-3. **Auto only:** keep coins with fuse depth **&lt; rounds-per-coin**
-   (`coinsBelowDepth`). Manual Start may re-fuse at any depth.
-4. Cap inputs per peer (`selectFusionInputs`, largest first) to credential slots.
+1. Electrum UTXO refresh.
+2. Drop CashToken and frozen UTXOs (`select_fusion_coins`).
+3. **Auto only:** keep coins with fuse depth **&lt; rounds-per-coin**.
+   Manual Start may re-fuse at any depth.
+4. Offer and hold at most 20 coins, largest first. The round itself takes the
+   **18** largest (`MAX_INPUT_CREDENTIALS_PER_PEER`); the rest wait for a later
+   round.
 
 Unconfirmed (0-conf) coins **are** eligible (documented BCH divergence from
 Electron Cash’s hard exclude).
@@ -528,30 +540,25 @@ Electron Cash’s hard exclude).
 | Change number | Clears Auto depth-met idle and **restarts** evaluation toward the new target                                 |
 | New funds     | Send/receive/change → depth 0 coins → Auto may run again                                                     |
 
-After a verified broadcast, `completeFusionBroadcast` records depth (script
-match and/or Electrum outpoints for this CoinJoin). Logs include:
+After a verified broadcast, `FusionDepthBook::record_round` removes the spent
+coins and records the created ones.
 
-```text
-depth: recorded N output(s) for fuse <txid>… wallet now depths min–max (K coin(s))
-depth gate: E eligible of target T (coin depths min–max)
-OUTCOME idle: … already at rounds-per-coin depth ≥ T …
-```
-
-### 8.3 Auto cooldowns (`fusionAutoEngine` / `fusionWalletLease`)
+### 8.3 Auto cooldowns (`crates/optn-app/src/fusion.rs`)
 
 | Outcome                               | Wait                                                                                             |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Successful paid fuse                  | **40s**                                                                                          |
-| Fail / cancel / empty pool / no peers | **25s**                                                                                          |
-| All coins at depth (or no BCH coins)  | Long **depth-met idle** (wake on UTXO activity with below-depth coins, or raise rounds-per-coin) |
+| Successful paid fuse                  | **20s**                                                                                          |
+| Fail / cancel / empty pool / no peers | **10s**                                                                                          |
+| All coins at depth (or no BCH coins)  | **30 min** idle (wake on UTXO activity with below-depth coins, or raise rounds-per-coin)         |
 
 Never multi-minute fee cooldowns for ordinary fail/success.
 
-### 8.4 Cross-window exclusivity
+### 8.4 One run at a time
 
-- Durable **round lease** + Web Locks + heartbeat so two windows of the same
-  wallet cannot both pay fees.
-- Stale leases (no heartbeat) are reclaimed; no “stuck forever” grey UI.
+- The Rust side refuses a second run while one is going, whichever window asks,
+  so two windows cannot both pay fees.
+- The coins of a round are held in the runtime (`hold_for_fusion`), so a send
+  cannot take them.
 
 ### 8.5 Auto engine (`useAutoFusion`)
 
@@ -564,7 +571,7 @@ Never multi-minute fee cooldowns for ordinary fail/success.
 
 ### 8.6 Blame (P2P-specific)
 
-Not EC `blame.rs`. The server can accuse by connection identity. P2P cannot:
+Not the server path's `blame.rs`. The server can accuse by connection identity. P2P cannot:
 happy-path components have no `from`.
 
 Shipped policy — abort does **not** open a disclosure window.
@@ -593,7 +600,7 @@ round key; local 10-minute ghost only (`recordBlamedSessionKey`). See
 
 ## 9. Comparison: server CashFusion vs P2P
 
-| Property                | Server path (`src-tauri/src/fusion`)   | P2P path (`nostr/*`)                        |
+| Property                | Server path (`crates/optn-fusion/src`) | P2P path (`p2p/`, `nostr/*`)                |
 | ----------------------- | -------------------------------------- | ------------------------------------------- |
 | Discovery               | TCP fusion server / pool tags          | Nostr replaceable announcements             |
 | Transport               | Protobuf frames over TCP(+TLS)+Tor     | NIP-59 gift-wrap over Nostr (+Tor)          |
@@ -604,7 +611,7 @@ round key; local 10-minute ghost only (`recordBlamedSessionKey`). See
 | Blame                   | Full EC-style component blame          | Crypto faults only; no abort disclosure     |
 | Assembly trust          | Server proposes; client checks         | Coordinator proposes; **every** peer checks |
 | Broadcast               | Client/server paths                    | Coordinator + peer liveness broadcast       |
-| Outer wallet loop       | Same `FusionRunnerService`             | Same                                        |
+| Outer wallet loop       | Same driver (`driver.rs`)              | Same                                        |
 | Network                 | Chipnet for tests; never mainnet in CI | Same rule                                   |
 
 ---
@@ -621,7 +628,8 @@ round key; local 10-minute ghost only (`recordBlamedSessionKey`). See
 5. **CashToken coins are not fused.**
 6. **Output onion on failure fails the round** — no silent plaintext downgrade.
 7. **Issuer nonce one-shot** — never “retry sign” on the same slot.
-8. **Full-set ACK** — never fuse a shrunk subset of the proposed participant list.
+8. **Agreed set only** — fuse exactly the set every member ACKed. It may shrink
+   to the ACKed remainder before start (≥ 4), never after.
 9. **MIN ≥ 3** — onion privacy floor; no 2-party CoinJoin path.
 10. **Tor fail-closed for P2P** — no clearnet Nostr for fusion.
 11. **Depth claims use MIN ancestry** — never overstate privacy.
@@ -635,13 +643,12 @@ round key; local 10-minute ghost only (`recordBlamedSessionKey`). See
 | -------------------------------------------- | ------------------------------------------------------- |
 | `nostr/__tests__/fusionBlindSchnorr.test.ts` | Blind round-trip, nonce reuse refusal, Pedersen balance |
 | `nostr/__tests__/fusionSession.test.ts`      | Multi-peer in-memory CoinJoin + onion + credentials     |
-| `nostr/__tests__/fusionRendezvous.test.ts`   | Election / proposal / full-set behaviour                |
+| `nostr/__tests__/fusionRendezvous.test.ts`   | Election / proposal / shrink behaviour                  |
 | `nostr/__tests__/fusionSign.test.ts`         | Wire byte-order / signing invariants                    |
 | `nostr/__tests__/fusion.test.ts`             | Pool live filter, soft vs strict ghosts                 |
 | `__tests__/fusionCoinDepth.test.ts`          | Depth inheritance, stop at target, txid fallback        |
-| `__tests__/FusionRunnerService.test.ts`      | Auto vs manual depth, cooldown, no-eligible idle        |
-| `__tests__/fusionWalletLease.test.ts`        | Lease + Auto cooldown claim / wake                      |
-| `cargo test` `fusion::schnorr`               | Rust `BlindIssuer` + requester parity                   |
+| `__tests__/FusionRunnerService.test.ts`      | Starting and stopping the Rust driver, reported results |
+| `cargo test -p optn-core fusion`             | Coin choice, depth, blind Schnorr, Pedersen             |
 | `cargo test -p optn-fusion p2p`              | Rust round: TS vectors, whole simulated rounds, faults  |
 | `nostr/__tests__/p2pRustInterop.test.ts`     | TS peers accept what a Rust peer sends                  |
 | `cargo test -p optn-fusion-native --test p2p_local_relay` | Ten Rust hosts fuse through a real relay   |
