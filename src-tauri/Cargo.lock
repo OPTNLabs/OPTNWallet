@@ -4053,9 +4053,9 @@ dependencies = [
 
 [[package]]
 name = "nostr"
-version = "0.45.5"
+version = "0.45.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38ca5c25a6df8d4d78fdf39b42792438f6ce22b4809ccbfdb27582ed9ca45407"
+checksum = "24661f1410996fddb841e4f341415336107d66ddb6d221f4f68a6433639c8fcc"
 dependencies = [
  "base64 0.22.1",
  "bech32 0.12.0",
@@ -4082,7 +4082,7 @@ version = "0.45.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "309950383c9854ca413d195705400e78b1376aedc48f3256754a86c609c047e8"
 dependencies = [
- "nostr 0.45.5",
+ "nostr 0.45.11",
  "opaquerr",
 ]
 
@@ -4092,15 +4092,15 @@ version = "0.45.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ea822fd48ff6b84b81ddf84169e6edf1dc0bc9b312c8e41685b2278debaac3d"
 dependencies = [
- "nostr 0.45.5",
+ "nostr 0.45.11",
  "opaquerr",
 ]
 
 [[package]]
 name = "nostr-sdk"
-version = "0.45.6"
+version = "0.45.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6241efa2469244b0c40ad9b32172d07e363a537cb822d3d5ba8c3a78e2829746"
+checksum = "ffe41c8d0f3eb4f29cca139aa7901ac9ca0453bcb994d4f9613f0f774ce867c6"
 dependencies = [
  "async-utility",
  "async-wsocket",
@@ -4108,7 +4108,7 @@ dependencies = [
  "futures",
  "lru",
  "negentropy",
- "nostr 0.45.5",
+ "nostr 0.45.11",
  "nostr-database",
  "nostr-gossip",
  "opaquerr",
@@ -4763,7 +4763,7 @@ version = "1.7.3"
 dependencies = [
  "async-wsocket",
  "futures",
- "nostr 0.45.5",
+ "nostr 0.45.11",
  "nostr-sdk",
  "tokio",
  "tokio-tungstenite 0.28.0",
