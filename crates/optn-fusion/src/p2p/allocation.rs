@@ -5,11 +5,10 @@
 //! share of the transaction's bytes; every other satoshi stays in outputs the
 //! wallet controls.
 
-use super::credentials::MAX_OUTPUT_CREDENTIALS_PER_PEER;
+use super::credentials::{MAX_INPUT_CREDENTIALS_PER_PEER, MAX_OUTPUT_CREDENTIALS_PER_PEER};
 
 pub const DEFAULT_MIN_OUTPUT: u64 = 10_000;
 const MAX_PARTICIPANTS: usize = 20;
-const MAX_INPUTS_PER_PEER: usize = 20;
 const TX_OVERHEAD_BYTES: f64 = 10.0;
 const P2PKH_OUTPUT_BYTES: u64 = 34;
 /// Fee fuzz stays under 0.5% of the fee and 500 sats.
@@ -69,7 +68,7 @@ pub fn plan_output_values(
         return Err("invalid P2P Fusion fee rate".into());
     }
     if inputs.is_empty()
-        || inputs.len() > MAX_INPUTS_PER_PEER
+        || inputs.len() > MAX_INPUT_CREDENTIALS_PER_PEER
         || inputs.iter().any(|&(value, len)| value == 0 || len != 66)
     {
         return Err("invalid P2P Fusion input set".into());
@@ -180,6 +179,27 @@ mod tests {
         assert!(
             plan_output_values(&[(15_000, 64)], 6, 1_000, DEFAULT_MIN_OUTPUT, None, || 0.5)
                 .is_err()
+        );
+    }
+
+    /// A plan for more inputs than there are credentials would fail later,
+    /// at registration, after the peers had already gathered.
+    #[test]
+    fn a_plan_takes_no_more_inputs_than_there_are_credentials() {
+        let plan = |inputs: usize| {
+            plan_output_values(
+                &vec![(100_000, 66); inputs],
+                6,
+                1_000,
+                DEFAULT_MIN_OUTPUT,
+                None,
+                || 0.5,
+            )
+        };
+        assert!(plan(MAX_INPUT_CREDENTIALS_PER_PEER).is_ok());
+        assert_eq!(
+            plan(MAX_INPUT_CREDENTIALS_PER_PEER + 1).unwrap_err(),
+            "invalid P2P Fusion input set"
         );
     }
 }

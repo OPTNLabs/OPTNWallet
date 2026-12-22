@@ -736,10 +736,27 @@ impl Participant {
         Ok(())
     }
 
+    /// Send each signature in its own message after its own delay, as the
+    /// inputs were registered: one message signing several inputs, or a burst
+    /// of them, would tell the coordinator they share an owner. While earlier
+    /// messages are still going out, the resend timer tries again later.
     fn send_signatures(&mut self, clock: Clock) {
+        if !self.c.queue.is_empty() {
+            return;
+        }
         let coordinator = self.c.coordinator.clone();
-        let sigs = self.signatures.clone();
-        self.c.send(&coordinator, Body::Signature { sigs }, clock);
+        let mut at = clock.ms;
+        for sig in self.signatures.clone() {
+            self.c.schedule(
+                at,
+                Item::Send {
+                    to: coordinator.clone(),
+                    body: Body::Signature { sigs: vec![sig] },
+                },
+            );
+            at += self.c.jitter();
+        }
+        self.run_queue(clock);
     }
 
     fn take_onion(&mut self, onion: String, clock: Clock) {

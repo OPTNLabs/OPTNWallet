@@ -817,6 +817,78 @@ describe('P2P fusion round choreography (in-memory)', () => {
     expect(hub.activeHandlerCount()).toBe(0);
   });
 
+  it('sends each signature in its own message, on the first pass and on a resend', async () => {
+    // Inputs register one per message so the coordinator cannot group them. A
+    // message signing several of them would group them again, whatever key
+    // sealed it.
+    const peers = makePeers();
+    const participants = peers.map((peer) => peer.round.pubHex);
+    const coordinator = coordinatorOf(participants);
+    const signer = peers.find((peer) => peer.round.pubHex !== coordinator);
+    if (!signer) throw new Error('no non-coordinator peer to sign');
+    for (const n of [101, 102]) {
+      const extra = keypair(n);
+      signer.keys.set(extra.pubHex, extra.priv);
+      signer.contribution.inputs.push({
+        prevTxid: n.toString(16).padStart(64, 'b'),
+        prevIndex: n,
+        value: 100_000,
+        pubkey: extra.pubHex,
+      });
+    }
+    signer.contribution.outputs[0].value = 299_000;
+    const outpoints = signer.contribution.inputs.map(
+      (input) => `${input.prevTxid}:${input.prevIndex}`
+    );
+
+    // Lose the first pass, so the resend is what completes the round.
+    const sent: Array<{ at: number; keys: string[] }> = [];
+    const hub = new Hub((from, _to, message) => {
+      if (from !== signer.round.pubHex || message.type !== 'signature') {
+        return message;
+      }
+      sent.push({
+        at: performance.now(),
+        keys: message.sigs.map((sig) => `${sig.prevTxid}:${sig.prevIndex}`),
+      });
+      return sent.length <= outpoints.length ? null : message;
+    });
+
+    const results = await Promise.all(
+      peers.map((peer) =>
+        runFusionRound(
+          {
+            myPubkey: peer.round.pubHex,
+            participants,
+            network: 'chipnet',
+            tier: 100_000,
+            feerate: 1_000,
+            myContribution: peer.contribution,
+            keysByPubkey: peer.keys,
+            broadcast: async (txHex) => txidOf(txHex),
+            timeoutMs: 10_000,
+            jitterMs: [20, 40],
+          },
+          hub.transportFor(peer.round.pubHex)
+        )
+      )
+    );
+
+    expect(new Set(results.map((result) => result.txid)).size).toBe(1);
+    expect(sent.map((message) => message.keys.length)).toEqual(
+      Array(2 * outpoints.length).fill(1)
+    );
+    for (const pass of [sent.slice(0, 3), sent.slice(3)]) {
+      expect(pass.map((message) => message.keys[0]).sort()).toEqual(
+        [...outpoints].sort()
+      );
+      // Its own delay each; timers may fire a little early.
+      expect(pass[1].at - pass[0].at).toBeGreaterThan(15);
+      expect(pass[2].at - pass[1].at).toBeGreaterThan(15);
+    }
+    expect(hub.activeHandlerCount()).toBe(0);
+  });
+
   it('coordinator VM-validates every peer signature before broadcast', async () => {
     const peers = makePeers();
     const participants = peers.map((peer) => peer.round.pubHex);
