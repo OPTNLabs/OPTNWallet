@@ -274,3 +274,30 @@ it('rejects a block whose transaction list was padded with a duplicate', () => {
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
 });
+
+it('loads the overridden ESM-only parse5 and plist from their CommonJS callers', () => {
+  // The overrides cross a major version that dropped CommonJS, while cheerio
+  // and @capacitor/cli still require() them, the latter also by default import.
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      `
+        const assert = require('node:assert/strict');
+        const { createRequire } = require('node:module');
+        const from = name => createRequire(process.cwd() + '/node_modules/' + name + '/package.json');
+        const cheerio = from('webdriverio')('cheerio');
+        assert.equal(cheerio.load('<p>a &amp; b</p>')('p').text(), 'a & b');
+        const capacitor = from('@capacitor/cli');
+        const plist = capacitor('plist');
+        const viaDefault = capacitor('tslib').__importDefault(plist).default;
+        const entries = { NAME: 'OPTN', FLAG: true };
+        assert.deepEqual({ ...plist.parse(plist.build(entries)) }, entries);
+        assert.deepEqual({ ...viaDefault.parse(plist.build(entries)) }, entries);
+      `,
+    ],
+    { cwd: repoRoot, encoding: 'utf8', timeout: 10_000 }
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status, result.stderr).toBe(0);
+});
