@@ -86,12 +86,12 @@
     "rust:ui:check": "cargo check -p optn-ui --target wasm32-unknown-unknown",
     "tauri:leptos:dev": "npx tauri dev --config src-tauri/tauri.leptos.conf.json",
     "tauri:leptos:build": "npx tauri build --config src-tauri/tauri.leptos.conf.json",
-    "tauri:leptos:android:dev": "npx tsx scripts/pin-tauri-android-kotlin.mts src-tauri/gen/android && npx tauri android dev --config src-tauri/tauri.leptos.mobile.conf.json",
-    "tauri:leptos:android:build": "npx tsx scripts/pin-tauri-android-kotlin.mts src-tauri/gen/android && npx tauri android build --config src-tauri/tauri.leptos.mobile.conf.json",
+    "tauri:leptos:android:dev": "npx tauri android dev --config src-tauri/tauri.leptos.mobile.conf.json",
+    "tauri:leptos:android:build": "npx tauri android build --config src-tauri/tauri.leptos.mobile.conf.json",
     "tauri:leptos:ios:dev": "npx tauri ios dev --config src-tauri/tauri.leptos.conf.json",
     "tauri:leptos:ios:build": "npx tauri ios build --config src-tauri/tauri.leptos.conf.json",
     "tauri": "tauri",
-    "tauri:leptos:android:init": "npx tauri android init --config src-tauri/tauri.leptos.mobile.conf.json && npx tsx scripts/pin-tauri-android-kotlin.mts src-tauri/gen/android"
+    "tauri:leptos:android:init": "npx tauri android init --config src-tauri/tauri.leptos.mobile.conf.json"
   },
   "dependencies": {
     "@bitauth/libauth": "3.1.0-next.8",
@@ -128,7 +128,7 @@
     "@onekeyfe/hd-web-sdk": "^1.1.29",
     "@reduxjs/toolkit": "^2.2.5",
     "@reown/walletkit": "^1.5.5",
-    "@tauri-apps/api": "2.11.1",
+    "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-dialog": "2.7.3",
     "@tauri-apps/plugin-fs": "2.5.2",
     "@tauri-apps/plugin-http": "^2.5.2",
@@ -221,7 +221,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.9",
-    "@tauri-apps/cli": "2.11.4",
+    "@tauri-apps/cli": "2.12.6",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

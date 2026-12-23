@@ -11,7 +11,7 @@
 ios_deployment_target = "14.0"
 ios_evidence = "ios/App/App.xcodeproj/project.pbxproj IPHONEOS_DEPLOYMENT_TARGET = 14.0"
 macos_deployment_target = "10.15"
-macos_evidence = "src-tauri/tauri.conf.json does not set bundle.macOS.minimumSystemVersion; Tauri 2.11.5 floor is 10.15"
+macos_evidence = "src-tauri/tauri.conf.json does not set bundle.macOS.minimumSystemVersion; Tauri 2.12.7 floor is 10.15"
 
 [opal]
 ios_deployment_target = "26"
