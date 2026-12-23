@@ -32,7 +32,7 @@ Pedersen commitments live on a **separate** attributed object (`credential_reque
 They are **not** inside the signed message. That is **not** Electron Cash:
 
 ```text
-// Server / EC (already in this repo: src-tauri/src/fusion/components.rs)
+// Server / EC (already in this repo: crates/optn-fusion/src/components.rs)
 msg = sha256(serialized Component)   // full protobuf component
 // InitialCommitment carries amount_commitment (Pedersen) + salted_component_hash
 // Blind-sign the component; redeem the same bytes covertly / anonymously
@@ -213,7 +213,7 @@ plan is retained here as historical context; it is not a pending rollout.
 
 - [x] Design written
 - [x] Reviewed in session
-- [x] Native encode + `sha256(component)`: `src-tauri/src/fusion/p2p_component.rs`
+- [x] Native encode + `sha256(component)`: `crates/optn-fusion/src/p2p_component.rs`
 - [x] Tauri command: `fusion_p2p_encode_component`
 - [x] TS helpers + golden vector: `nostr/fusionComponentV4.ts` (+ tests)
 - [x] Golden tests match `components.rs` Electron Cash protobuf wire vector
@@ -289,9 +289,9 @@ isolation, and golden-vector tests in the merge gate.
 
 | Path                                               | Role                                          |
 | -------------------------------------------------- | --------------------------------------------- |
-| `src-tauri/src/fusion/components.rs`               | EC PlayerCommit / component build             |
-| `src-tauri/src/fusion/schnorr.rs`                  | Blind issuer + modified RFC6979 tx sign       |
-| `src-tauri/src/fusion/covert.rs`                   | Server covert isolation model                 |
+| `crates/optn-fusion/src/components.rs`               | EC PlayerCommit / component build             |
+| `crates/optn-fusion/src/schnorr.rs`                  | Blind issuer + modified RFC6979 tx sign       |
+| `crates/optn-fusion/src/covert.rs`                   | Server covert isolation model                 |
 | `src/platform/desktop/nostr/fusionTransport.ts`    | Anonymous component transport                 |
 | `src/platform/desktop/nostr/fusionBlindSchnorr.ts` | Current TS blind issuer and v4 credential path |
 | `src/platform/desktop/nostr/fusionSession.ts`      | Round choreography                            |

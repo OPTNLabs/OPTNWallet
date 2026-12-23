@@ -1533,25 +1533,39 @@ function runParticipant(
             approved.outputs
           );
           params.onPhase?.(6);
-          const sendSigs = () =>
-            transport.send(coordinator, {
-              ...messageBinding(),
-              type: 'signature',
-              session,
-              sigs: signatures,
-            });
+          // One message per signature, each after its own delay, as the inputs
+          // were registered: one message signing several inputs, or a burst of
+          // them, would tell the coordinator they share an owner. A pass that
+          // is still going out is left to finish.
+          const [jMin, jMax] = params.jitterMs ?? [200, 2000];
+          let sendingSigs = false;
+          const sendSigs = async (onError: (error: unknown) => void) => {
+            if (sendingSigs) return;
+            sendingSigs = true;
+            for (const signature of signatures) {
+              if (settled) return;
+              void transport
+                .send(coordinator, {
+                  ...messageBinding(),
+                  type: 'signature',
+                  session,
+                  sigs: [signature],
+                })
+                .catch(onError);
+              await jitterDelay(jMin, jMax);
+            }
+            sendingSigs = false;
+          };
           params.onStatus?.(
             'Signed — waiting for coordinator final (re-sending sigs if Tor drops)…'
           );
-          void sendSigs().catch(
-            (error: unknown) => void fail(asError(error), true)
-          );
+          void sendSigs((error) => void fail(asError(error), true));
           // Tor gift-wraps drop; coordinator hung on incomplete sig set while UI
           // only showed phase=6 then auto-restarted with no message (live 2026-08-06).
           if (sigResendTimer) clearInterval(sigResendTimer);
           sigResendTimer = setInterval(() => {
             if (settled) return;
-            void sendSigs().catch(() => undefined);
+            void sendSigs(() => undefined);
           }, P2P_SIG_RESEND_MS);
         } catch (error) {
           void fail(asError(error), true);

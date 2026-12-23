@@ -19,32 +19,31 @@ the server path map (also shipped).
 | [p2p-cashfusion-protocol.md](./p2p-cashfusion-protocol.md)                 | Wire format, phases, messages, code map (as implemented) |
 | [THREAT_MODEL.md](./THREAT_MODEL.md)                                       | Adversary classes and mitigations                        |
 | [cashfusion-implementation-scope.md](./cashfusion-implementation-scope.md) | Overall ship status — both P2P and server paths          |
-| Source under `src/platform/desktop/nostr/`                                 | Normative behaviour                                      |
+| Source under `crates/optn-fusion/src/p2p/`, `src/platform/desktop/nostr/`  | Normative behaviour                                      |
 
 **Committed production defaults (P2P path)**
 
 | Setting                              | Value                                                 | Where                                                                   |
 | ------------------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| Tor required                         | **Yes** — fail closed if Tor is down                  | `FusionP2pService`, `fusionAutoEngine`                                  |
+| Tor required                         | **Yes** — fail closed if Tor is down                  | `p2p_round.rs`                                                          |
 | NIP-59 gift-wrap for round traffic   | **Yes**                                               | `fusionTransport.ts`                                                    |
 | Pedersen + blind Schnorr credentials | **Yes**                                               | `fusionPedersen.ts`, `fusionBlindSchnorr.ts`                            |
-| Credential slots per peer            | **16** inputs max per peer per round                  | `CREDENTIAL_SLOTS_PER_PEER`; `selectFusionInputs` in `FusionP2pService` |
+| Credential slots per peer            | **24**: at most 6 outputs and **18** inputs per round | `CREDENTIAL_SLOTS_PER_PEER`, `MAX_INPUT_CREDENTIALS_PER_PEER`           |
 | Participants                         | **6 lock / 4 ACK-shrink / 10 cap**                    | `fusionKnobs.ts` (`minPlayers` / `minSafePlayers` / `maxPlayers`)       |
 | ACK-shrink                           | After propose, continue if ACKed remainder ≥4         | `fusionRendezvous.ts`                                                   |
 | Credential wait / params resend      | **35s** / **1.5s × 12**                               | `P2P_CREDENTIAL_*` in `fusionTiming.ts`                                 |
 | Rendezvous timeout                   | **60s** + **20s** proposal                            | `P2P_RENDEZVOUS_MS`, `P2P_PROPOSAL_TIMEOUT_MS`                          |
 | Output onion                         | **Always on** (mandatory; no toggle)                  | `runFusionRound` — ≥3 peers so ≥2 peelers                               |
-| Auto success / fail cooldown         | **40s / 25s**                                         | `fusionAutoEngine.ts`                                                   |
+| Auto success / fail cooldown         | **20s / 10s**                                         | `crates/optn-app/src/fusion.rs`                                         |
 | Rounds-per-coin (fuse depth)         | Default **3**; Auto stop condition                    | `fusionCoinDepth.ts`, UI **Rounds per coin**                            |
 | P2P blame                            | **Prove-or-don't-blame** (ephemeral session key only) | `fusionBlame.ts` — never for Tor/relay timeout or late join             |
 | Extra mixnet / onion _servers_       | **None**                                              | —                                                                       |
 
 **Regression note (why live P2P can fail after credentials landed):** when the
 coordinator became a real blind-Schnorr issuer (`5b00b65d`), each peer got a
-fixed slot budget. Submitting **more than 16 UTXOs** aborts the round with
-`too many inputs for credential slots`. That is **not** an upstream mobile bug;
-it is a desktop P2P wiring bug if the service passes the whole wallet UTXO set.
-Cap inputs with `selectFusionInputs` (largest first).
+fixed slot budget. **18 inputs** is the most one peer can register, so the
+host takes the 18 largest offered coins and planning refuses more
+(`plan_output_values`).
 
 There is **no dedicated fusion server** and **no extra privacy infrastructure**
 beyond: the peers in the round, public Nostr relays, Tor (user or integrated),
@@ -92,7 +91,7 @@ Do **not** call Tor “the onion mixnet.” Do **not** call output onion “Tor.
 | **Why**            | Network observers and relays must not see the wallet’s clearnet IP tied to fusion timing.            |
 | **Infrastructure** | System Tor (preferred, ports 9050/9150) or app-integrated Tor. **No** custom mixnet operators.       |
 | **Essential?**     | **Yes for P2P.** Fail closed: no Tor → no P2P fusion.                                                |
-| **Code**           | `FusionStatusService`, `nostr/torWebSocket.ts`, `FusionP2pService` (`armTorRouting`, `TorWebSocket`) |
+| **Code**           | `p2p_round.rs` (`FusionRelayDialer`), `FusionStatusService`, `nostr/torWebSocket.ts`                 |
 | **Does not do**    | Does not shuffle outputs, hide amounts, or replace blind credentials.                                |
 
 ---
@@ -118,7 +117,7 @@ Do **not** call Tor “the onion mixnet.” Do **not** call output onion “Tor.
 | **Why**            | Peers prove contribution balance to the issuer/coordinator **homomorphically** without handing every amount as naked plaintext in the credential step. |
 | **Infrastructure** | **None** — pure local crypto.                                                                                                                          |
 | **Essential?**     | **Yes** for CashFusion-style credential issuance (parity with Electron Cash math).                                                                     |
-| **Code**           | `fusionPedersen.ts` (P2P TS); `src-tauri/src/fusion/pedersen.rs` (server path / parity tests)                                                          |
+| **Code**           | `crates/optn-core/src/fusion/pedersen.rs`; `fusionPedersen.ts` (P2P TS)                                                                                |
 | **Does not do**    | Does not hide the final assembled template from the coordinator. Does not replace Tor or NIP-59.                                                       |
 
 ---
@@ -131,7 +130,7 @@ Do **not** call Tor “the onion mixnet.” Do **not** call output onion “Tor.
 | **Why**            | Authorize inputs into _this_ CoinJoin under a one-shot round key without letting the issuer link the blind _request_ to the unblinded _credential_ by signature value.                                               |
 | **Infrastructure** | **None** — issuer is the **elected peer coordinator** for that round (not a long-lived server).                                                                                                                      |
 | **Essential?**     | **Yes** for the fusion credential model (server and P2P).                                                                                                                                                            |
-| **Code**           | `fusionBlindSchnorr.ts`; Rust `BlindIssuer` in `src-tauri/src/fusion/schnorr.rs`                                                                                                                                     |
+| **Code**           | `BlindIssuer` in `crates/optn-core/src/fusion/schnorr.rs`; `crates/optn-fusion/src/p2p/credentials.rs`; `fusionBlindSchnorr.ts`                                                                                      |
 | **Does not do**    | Does **not** hide the full input→output map from the coordinator once the template is assembled (same class of trust as a classic fusion server). Does not hide IP or relay metadata. Does not shuffle peer outputs. |
 
 Issuer nonce slots are **one-shot**. Retrying sign on the same slot is forbidden (can leak the issuer key).
@@ -146,7 +145,7 @@ Issuer nonce slots are **one-shot**. Retrying sign on the same slot is forbidden
 | **Why**            | Intermediate peers must not learn which participant contributed which output. **One honest hop** is enough for that unlinkability property.                                                                                                                                                                                                                                       |
 | **Infrastructure** | **None.** Only the wallets already in the round. No mixnet servers, no Tor onion service requirement for this layer.                                                                                                                                                                                                                                                              |
 | **Essential?**     | **Yes — mandatory.** There is no plaintext/direct output path and no `onionEnabled` flag. Failure is **loud** — round aborts.                                                                                                                                                                                                                                                     |
-| **Code**           | `onionCrypto.ts`, peel/forward in `fusionSession.ts`, `FusionP2pService`                                                                                                                                                                                                                                                                                                          |
+| **Code**           | `crates/optn-fusion/src/p2p/onion.rs`, peel/forward in `session.rs`; `onionCrypto.ts`, `fusionSession.ts`                                                                                                                                                                                                                                                                         |
 | **Does not do**    | Is **not Tor**. Does not hide that a CoinJoin happened on-chain. Does not stop the **last peeler** (or the **coordinator**) from seeing the full plaintext **output list** — only the _contributor→output_ link is what the shuffles protect.                                                                                                                                     |
 
 ### mixOrder and who peels
@@ -175,8 +174,9 @@ is the blind credential, not the peel identity.
 Inputs and signatures use the same anonymous transport as outputs: a fresh
 throwaway key and a one-shot Tor circuit (`inputs` / `signature` in
 `fusionTransport.ts`). The coordinator does not take `from` as identity —
-admission is the blind credential. Signing was anonymized so a round-key
-signature batch cannot glue those inputs back together. Output contributor
+admission is the blind credential. Each message carries one input or one
+signature, after its own delay: a message signing several inputs would glue
+them back together whatever key sealed it. Output contributor
 unlinkability among other peers still comes from the peel/shuffle path.
 
 There is **no direct/plaintext output path** and **no 2-party fuse**. Rounds
@@ -213,7 +213,7 @@ That is **implementation/protocol risk**, not operational infrastructure.
 
 ## Server CashFusion vs P2P (same goals, different transport)
 
-| Concern                               | Server path (`src-tauri/src/fusion`)     | P2P path (`nostr/*`)                  |
+| Concern                               | Server path (`crates/optn-fusion/src`)   | P2P path (`p2p/`, `nostr/*`)          |
 | ------------------------------------- | ---------------------------------------- | ------------------------------------- |
 | Discovery                             | Fusion server TCP pool                   | Nostr replaceable announcements       |
 | Transport privacy                     | TLS + **Tor** (covert circuits)          | **NIP-59** + **Tor**, one-shot socket per anonymous component |

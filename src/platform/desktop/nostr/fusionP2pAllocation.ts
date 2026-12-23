@@ -1,9 +1,11 @@
+import {
+  MAX_INPUT_CREDENTIALS_PER_PEER,
+  MAX_OUTPUT_CREDENTIALS_PER_PEER,
+} from './fusionBlindSchnorr';
 import type { FusionInputRef } from './fusionRound';
 
 const DEFAULT_MIN_OUTPUT = 10_000;
-const MAX_OUTPUTS_PER_PEER = 6;
 const MAX_PARTICIPANTS = 20;
-const MAX_INPUTS_PER_PEER = 20;
 const TX_OVERHEAD_BYTES = 10;
 const P2PKH_OUTPUT_BYTES = 34;
 
@@ -99,7 +101,7 @@ export function planP2pOutputValues(
   }
   if (
     options.inputs.length < 1 ||
-    options.inputs.length > MAX_INPUTS_PER_PEER ||
+    options.inputs.length > MAX_INPUT_CREDENTIALS_PER_PEER ||
     options.inputs.some(
       (input) =>
         !Number.isSafeInteger(input.value) ||
@@ -120,7 +122,7 @@ export function planP2pOutputValues(
   }
 
   let maxOutputs = 0;
-  for (let count = MAX_OUTPUTS_PER_PEER; count >= 2; count -= 1) {
+  for (let count = MAX_OUTPUT_CREDENTIALS_PER_PEER; count >= 2; count -= 1) {
     const fee = localFeeShare(
       options.inputs,
       count,

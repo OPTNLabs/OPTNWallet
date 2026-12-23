@@ -15,7 +15,7 @@ application state stay in Rust. Opal packages must never depend on
 | Surface | Minimum | Evidence |
 | --- | --- | --- |
 | OPTN Capacitor iOS | 14.0 | `ios/App/App.xcodeproj/project.pbxproj` `IPHONEOS_DEPLOYMENT_TARGET = 14.0` and `ios/App/Podfile` `platform :ios, '14.0'` |
-| OPTN macOS | 10.15 | `src-tauri/tauri.conf.json` does not set `bundle.macOS.minimumSystemVersion`; Tauri 2.11.5 supported floor is 10.15 |
+| OPTN macOS | 10.15 | `src-tauri/tauri.conf.json` does not set `bundle.macOS.minimumSystemVersion`; Tauri 2.12.7 supported floor is 10.15 |
 | Shipping Swift bridge | iOS 14 / macOS 10.15 | `apple/OPTNAppleProvider/Package.swift` |
 | Opal tagged (`v0.4.1`) | iOS 26 / macOS 26, Swift tools 6.2 | https://github.com/58opals/OpalBase/blob/v0.4.1/Package.swift |
 | Opal `develop` (inspected 2026-09-03) | iOS 26 / macOS 26, Swift tools 6.4 | https://github.com/58opals/OpalBase/blob/develop/Package.swift |

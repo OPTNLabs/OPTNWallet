@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { MAX_INPUT_CREDENTIALS_PER_PEER } from '../fusionBlindSchnorr';
 import { planP2pOutputValues } from '../fusionP2pAllocation';
 import {
   assembleFusionTx,
@@ -67,5 +68,22 @@ describe('P2P Fusion output allocation', () => {
         randomUnit: () => 0.5,
       })
     ).toThrow(/two Fusion outputs/i);
+  });
+
+  it('takes no more inputs than there are input credentials', () => {
+    // More would only fail later, at registration, once the peers had gathered.
+    const plan = (count: number) =>
+      planP2pOutputValues({
+        inputs: Array.from({ length: count }, () => input('e', 100_000)),
+        participantCount: 6,
+        feerate: 1_000,
+        randomUnit: () => 0.5,
+      });
+    expect(plan(MAX_INPUT_CREDENTIALS_PER_PEER).values.length).toBeGreaterThan(
+      1
+    );
+    expect(() => plan(MAX_INPUT_CREDENTIALS_PER_PEER + 1)).toThrow(
+      /invalid P2P Fusion input set/i
+    );
   });
 });

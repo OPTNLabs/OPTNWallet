@@ -59,6 +59,11 @@ reputation, bonds, adaptors, or checker-only group reveal in this plan.
 (Checker-only reveal is a separate topic for invalid cryptographic proofs,
 not missing signatures.)
 
+Not covered by this list: proofs that a peer's registered components were all
+**delivered**, which let honest peers clear themselves instead of proving that
+someone was silent. See
+[fusion-zk-poc](https://github.com/fyookball/fusion-zk-poc).
+
 ## Boundary
 
 A successful round stays as today: anonymous inputs, onion outputs, peeler

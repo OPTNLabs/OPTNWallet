@@ -13,11 +13,13 @@ use k256::ProjectivePoint;
 use super::allocation::{plan_output_values, DEFAULT_MIN_OUTPUT};
 use super::assemble::{sign_own_inputs, verify_final, Contribution};
 use super::blame::{BlameCode, BlameReport};
-use super::credentials::{canonical_scalar, random_scalar};
+use super::credentials::{canonical_scalar, random_scalar, MAX_INPUT_CREDENTIALS_PER_PEER};
 use super::io::{Action, Clock};
 use super::rendezvous::{Negotiated, Rendezvous};
 use super::session::{Round, RoundParams, RoundResult};
-use super::wire::{parse_round_message, Body, InputRef, OutputRef, PoolNetwork, RoundMessage};
+use super::wire::{
+    parse_round_message, Body, InputRef, InputSig, OutputRef, PoolNetwork, RoundMessage,
+};
 use super::{hex, random_bytes, P2P_FEERATE};
 
 const TIER: u64 = 100_000;
@@ -95,6 +97,9 @@ struct Net {
     clock: Clock,
     inbox: VecDeque<(usize, String, String)>,
     broadcasts: Vec<String>,
+    /// Every signature message a peer sent, dropped or not: sender, time and
+    /// the outpoints it signs.
+    signature_messages: Vec<(usize, u64, Vec<String>)>,
 }
 
 impl Net {
@@ -107,6 +112,7 @@ impl Net {
             },
             inbox: VecDeque::new(),
             broadcasts: Vec::new(),
+            signature_messages: Vec::new(),
         }
     }
 
@@ -118,6 +124,11 @@ impl Net {
         for action in actions {
             match action {
                 Action::Send { to, mut message } => {
+                    if let Body::Signature { sigs } = &message.body {
+                        let signed = sigs.iter().map(InputSig::key).collect();
+                        self.signature_messages
+                            .push((sender, self.clock.ms, signed));
+                    }
                     if let Some(tamper) = self.peers[sender].tamper.as_mut() {
                         if !tamper(&mut message) {
                             continue;
@@ -465,6 +476,55 @@ fn a_peer_whose_inputs_never_arrive_fails_the_round_without_a_broadcast() {
         .outcomes()
         .iter()
         .all(|outcome| matches!(outcome, Some(Err(_)))));
+}
+
+/// Inputs register one per message so the coordinator cannot group them. The
+/// signatures must not undo that: one message signing X, Y and Z says they
+/// share an owner, whatever key sealed it, and so does a burst sent at once.
+#[test]
+fn signatures_never_travel_together() {
+    // The most inputs a peer may register, so a pass outlasts the resend
+    // timer, which must not start a second one on top of it.
+    let many = MAX_INPUT_CREDENTIALS_PER_PEER;
+    let mut net = Net::new(&[many, many, 1, 1]);
+    net.negotiate();
+    let coordinator = net.peers[0]
+        .negotiated
+        .as_ref()
+        .unwrap()
+        .coordinator
+        .clone();
+    let signer = (0..2)
+        .find(|&index| net.peers[index].pubkey != coordinator)
+        .unwrap();
+    // Lose the whole first pass, so the resend is what completes the round.
+    let mut lost = 0;
+    net.peers[signer].tamper = Some(Box::new(move |message| {
+        let lose = matches!(message.body, Body::Signature { .. }) && lost < many;
+        lost += usize::from(lose);
+        !lose
+    }));
+    net.fuse();
+    assert_fused(&net);
+
+    for (sender, _, signed) in &net.signature_messages {
+        assert_eq!(signed.len(), 1, "peer {sender} batched its signatures");
+    }
+    let sent: Vec<(u64, &String)> = net
+        .signature_messages
+        .iter()
+        .filter(|(sender, ..)| *sender == signer)
+        .map(|(_, ms, signed)| (*ms, &signed[0]))
+        .collect();
+    assert_eq!(sent.len(), 2 * many, "one lost pass and one resend");
+    assert!(
+        sent.windows(2).all(|pair| pair[0].0 < pair[1].0),
+        "each signature leaves after its own delay"
+    );
+    for pass in sent.chunks(many) {
+        let signed: HashSet<&String> = pass.iter().map(|(_, key)| *key).collect();
+        assert_eq!(signed.len(), many, "a pass signs every input once");
+    }
 }
 
 #[test]

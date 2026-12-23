@@ -1,11 +1,11 @@
 {
-  "sourceSha256": "73e24241371ccf32d083745a83750bb8003346e034c5f6c0159bb8361d72c7e6",
+  "sourceSha256": "92c1291d9b925fa39a7a548da3adc2a304872fc3ce6ac092278a3fc5e09f73b1",
   "bindgenVersion": "0.2.127",
   "files": {
     "optn_core.js": "a3938fc168032043a137f2bcfcdcc890a42be5eea6d218f8e34ca9b75ea09e72",
     "optn_core.d.ts": "79207290a6c1e3528eac518d8381ac562a352921ac6dcc3bf631e1a9ad85caba",
-    "optn_core_bg.wasm": "54d3f8021f68dfd1bac8d588b05486e635ba5f6fb41b560f97f96a8b9c38e8ff",
+    "optn_core_bg.wasm": "d1e8864b072865e01fbe4250af397aa32d7c59198d341ce5de08f183c74f65e8",
     "optn_core_bg.wasm.d.ts": "6fab74c6fb0df1eadc0595e0f43a158420fa21408aba48cc36f56d7f78574875",
-    "optnCoreWasmBase64.generated.ts": "52fb53d7962cd92e65f97bd4a0f99139ba0ea6a3ab23986b7a9cb1819144b84f"
+    "optnCoreWasmBase64.generated.ts": "2a4f6b6bbc1577b2b76c3d0e46a0e0a25cfc90b1d20cda0e8e37e9432c739347"
   }
 }
