@@ -32,7 +32,7 @@ concurrency:
 jobs:
   build-ios-preview:
     name: iOS Preview
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

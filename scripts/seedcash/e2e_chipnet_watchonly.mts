@@ -214,6 +214,7 @@ async function main() {
     rawUnsignedHex: built.rawUnsignedHex,
     inputs,
     outputs: built.outputs,
+    sighashType: built.sighashType,
   };
 
   const dir = mkdtempSync(join(tmpdir(), 'seedcash-e2e-'));
