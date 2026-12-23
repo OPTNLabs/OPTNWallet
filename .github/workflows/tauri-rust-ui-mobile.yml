@@ -99,7 +99,7 @@ jobs:
       - name: Install pinned Android SDK and NDK
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install             'platform-tools'             'platforms;android-36'             'build-tools;37.0.0'             'ndk;27.2.12479018'
+          sdkmanager --install             'platform-tools'             'platforms;android-37.0'             'build-tools;37.0.0'             'ndk;27.2.12479018'
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Install pinned Rust and targets
@@ -122,11 +122,12 @@ jobs:
       - name: Initialize Tauri Android
         run: npx tauri android init --ci --skip-targets-install --config src-tauri/tauri.leptos.mobile.conf.json
 
-      - name: Pin generated Android Kotlin to plugin stdlib metadata
+      # tauri-plugin-biometry needs a compiler that reads Kotlin 2.1 metadata.
+      # The Tauri 2.12 template ships 2.2, so nothing is rewritten here.
+      - name: Check generated Android Kotlin reads plugin stdlib metadata
         run: |
-          npx tsx scripts/pin-tauri-android-kotlin.mts src-tauri/gen/android
-          grep -R --line-number --fixed-strings \
-            'org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.21' \
+          grep -R --line-number -E \
+            'org\.jetbrains\.kotlin:kotlin-gradle-plugin:2\.([1-9]|[1-9][0-9])\.' \
             src-tauri/gen/android
           if grep -R --line-number -E \
             'org\.jetbrains\.kotlin:kotlin-gradle-plugin:1\.9\.' \
