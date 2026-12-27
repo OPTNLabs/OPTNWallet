@@ -65,6 +65,7 @@ export type CauldronIndexerHealth = {
 };
 
 export type CauldronPoolParameters = {
+  feeLevel?: number;
   withdrawPublicKeyHash: Uint8Array;
 };
 
@@ -76,7 +77,7 @@ export type CauldronPoolOutput = {
 };
 
 export type CauldronPool = {
-  version: typeof CAULDRON_V0_VERSION;
+  version: typeof CAULDRON_V0_VERSION | 'guanaco-v1';
   parameters: CauldronPoolParameters;
   txHash: string;
   outputIndex: number;
@@ -87,6 +88,7 @@ export type CauldronPool = {
 };
 
 export type CauldronPoolPair = {
+  feeLevel?: number;
   reserveA: bigint;
   reserveB: bigint;
   minReserveA: bigint;

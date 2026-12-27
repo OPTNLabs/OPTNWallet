@@ -1,3 +1,5 @@
+import { getMerchantStablecoins } from './merchantStablecoins';
+import { buildCauldronPoolV0LockingBytecode } from '../../../services/cauldron/script';
 import { cashAddressToLockingBytecode } from '@bitauth/libauth';
 
 import { parseBip21Uri } from '../../../utils/bip21';
@@ -479,10 +481,13 @@ function expandCompactMerchantPaymentProposal(
     // the Cauldron unlocking script is deterministic and can be rebuilt by
     // the buyer. Keep accepting mpp1 payloads that carry the full script.
     const parsedUnlocking =
-      unlockingBytecode?.length === 20
+      unlockingBytecode?.length === 20 || unlockingBytecode?.length === 21
         ? {
             kind: 'trade' as const,
-            parameters: { withdrawPublicKeyHash: unlockingBytecode },
+            parameters: {
+              withdrawPublicKeyHash: unlockingBytecode.slice(0, 20),
+              feeLevel: unlockingBytecode[20],
+            },
           }
         : unlockingBytecode
           ? extractCauldronPoolV0ParametersFromUnlockingBytecode(
@@ -503,7 +508,10 @@ function expandCompactMerchantPaymentProposal(
       demand: BigInt(demand),
       tradeFee: BigInt(tradeFee),
       pool: {
-        version: '0' as const,
+        version:
+          parsedUnlocking.parameters.feeLevel === undefined
+            ? ('0' as const)
+            : ('guanaco-v1' as const),
         parameters: parsedUnlocking.parameters,
         txHash,
         outputIndex,
@@ -626,10 +634,13 @@ function expandCompactMerchantPaymentProposalV2(
     }
     const unlockingBytecode = decodeQrBytes(unlockingValue);
     const parsedUnlocking =
-      unlockingBytecode?.length === 20
+      unlockingBytecode?.length === 20 || unlockingBytecode?.length === 21
         ? {
             kind: 'trade' as const,
-            parameters: { withdrawPublicKeyHash: unlockingBytecode },
+            parameters: {
+              withdrawPublicKeyHash: unlockingBytecode.slice(0, 20),
+              feeLevel: unlockingBytecode[20],
+            },
           }
         : unlockingBytecode
           ? extractCauldronPoolV0ParametersFromUnlockingBytecode(
@@ -659,7 +670,10 @@ function expandCompactMerchantPaymentProposalV2(
       demand,
       tradeFee: BigInt(tradeFeeText),
       pool: {
-        version: '0' as const,
+        version:
+          parsedUnlocking.parameters.feeLevel === undefined
+            ? ('0' as const)
+            : ('guanaco-v1' as const),
         parameters: parsedUnlocking.parameters,
         txHash,
         outputIndex,
@@ -777,6 +791,24 @@ function assertProposalNetwork(network: Network): void {
   }
 }
 
+function validateProposalPoolContract(
+  trade: CauldronPoolTrade,
+  network: Network
+): void {
+  const { parameters, version, output } = trade.pool;
+  const isGuanaco = parameters.feeLevel !== undefined;
+  if (
+    version !== (isGuanaco ? 'guanaco-v1' : '0') ||
+    (isGuanaco && network !== 'mainnet') ||
+    !equalBytes(
+      buildCauldronPoolV0LockingBytecode(parameters),
+      output.lockingBytecode
+    )
+  ) {
+    throw new Error('Invalid DEX proposal contract');
+  }
+}
+
 function validateMerchantPaymentProposalV2(
   proposal: MerchantPaymentProposalV2
 ): MerchantPaymentProposalV2 {
@@ -870,9 +902,9 @@ function validateMerchantPaymentProposalV2(
     if (!isHexCategory(pool.txHash) || !isFiniteInteger(pool.outputIndex)) {
       throw new Error('Merchant proposal contains an invalid pool outpoint.');
     }
-    if (pool.outputIndex < 0) {
+    if (pool.outputIndex < 0 || pool.outputIndex > 0xffffffff) {
       throw new Error(
-        'Merchant proposal contains a negative pool output index.'
+        'Merchant proposal contains an invalid pool output index.'
       );
     }
     const poolKey = outpointKey(trade);
@@ -880,6 +912,7 @@ function validateMerchantPaymentProposalV2(
       throw new Error('Merchant proposal contains a duplicate pool outpoint.');
     }
     seenOutpoints.add(poolKey);
+    validateProposalPoolContract(trade, proposal.network);
     if (
       pool.output.tokenCategory !== proposal.tokenId ||
       pool.output.amountSatoshis <= 0n ||
@@ -968,8 +1001,17 @@ export function validateMerchantPaymentProposal(
   ) {
     throw new Error('Merchant proposal token decimals are invalid.');
   }
-  if (!proposal.tokenSymbol.trim()) {
-    throw new Error('Merchant proposal token symbol is missing.');
+  const stablecoin = getMerchantStablecoins(proposal.network).find(
+    (asset) => asset.tokenId === proposal.tokenId.toLowerCase()
+  );
+  if (
+    !stablecoin ||
+    stablecoin.symbol !== proposal.tokenSymbol ||
+    stablecoin.decimals !== proposal.tokenDecimals
+  ) {
+    throw new Error(
+      'Merchant proposal token does not match a supported stablecoin on this network.'
+    );
   }
   if (proposal.version === 2) {
     return validateMerchantPaymentProposalV2(proposal);
@@ -999,9 +1041,9 @@ export function validateMerchantPaymentProposal(
     if (!isHexCategory(pool.txHash) || !isFiniteInteger(pool.outputIndex)) {
       throw new Error('Merchant proposal contains an invalid pool outpoint.');
     }
-    if (pool.outputIndex < 0) {
+    if (pool.outputIndex < 0 || pool.outputIndex > 0xffffffff) {
       throw new Error(
-        'Merchant proposal contains a negative pool output index.'
+        'Merchant proposal contains an invalid pool output index.'
       );
     }
     const poolKey = outpointKey(trade);
@@ -1010,6 +1052,7 @@ export function validateMerchantPaymentProposal(
     }
     seenOutpoints.add(poolKey);
 
+    validateProposalPoolContract(trade, proposal.network);
     if (
       pool.output.tokenCategory !== proposal.tokenId ||
       pool.output.amountSatoshis <= 0n ||
@@ -1225,12 +1268,23 @@ function buildTransportEnvelope(
     inputs: proposal.route.trades.map((_trade, index) => [
       index,
       encodeQrBytes(
-        proposal.route.trades[index].pool.parameters.withdrawPublicKeyHash
+        _trade.pool.parameters.feeLevel === undefined
+          ? _trade.pool.parameters.withdrawPublicKeyHash
+          : Uint8Array.from([
+              ..._trade.pool.parameters.withdrawPublicKeyHash,
+              _trade.pool.parameters.feeLevel,
+            ])
       ),
     ]) as unknown as PartiallySignedTransaction['inputs'],
     application: {
       applicationId: MERCHANT_PAYMENT_PROPOSAL_APPLICATION_ID,
-      contractName: 'CauldronPoolV0',
+      contractName: proposal.route.trades.some(
+        (trade) => trade.pool.version === 'guanaco-v1'
+      )
+        ? proposal.route.trades.some((trade) => trade.pool.version === '0')
+          ? 'GuanacoPoolV1 + CauldronPoolV0'
+          : 'GuanacoPoolV1'
+        : 'CauldronPoolV0',
       functionName: 'trade',
       metadata: {
         p:
@@ -1255,7 +1309,7 @@ export function createMerchantPaymentProposalPayload(
     ...base,
     metadata: {
       requestId: proposal.requestId,
-      purpose: 'Review a Cauldron merchant transaction proposal',
+      purpose: 'Review a merchant payment proposal',
       createdAt: proposal.createdAt,
       expiresAt: proposal.expiresAt,
       transactionFingerprint: createTransactionFingerprint(base),

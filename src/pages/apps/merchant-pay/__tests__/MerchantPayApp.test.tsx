@@ -1,3 +1,4 @@
+import { buildCauldronPoolV0LockingBytecode } from '../../../../services/cauldron/script';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -279,7 +280,9 @@ describe('MerchantPayApp', () => {
         amountSatoshis: 10_000_000n,
         tokenCategory: tokenId,
         tokenAmount: 10_000n,
-        lockingBytecode: new Uint8Array([0x51]),
+        lockingBytecode: buildCauldronPoolV0LockingBytecode({
+          withdrawPublicKeyHash: new Uint8Array(20),
+        }),
       },
     };
     const trade = {
@@ -376,13 +379,18 @@ describe('MerchantPayApp', () => {
         expiresAt: Date.now() + 120_000,
         merchantReceivesAtomic: 1_000n,
         merchantReceivesDisplay: '10.00 MUSD',
-        customerPaysSats: 8_400_000n,
-        customerPaysDisplay: '0.084 BCH',
+        exactTokenDemand: 1_000n,
+        customerPaysSats: 8_500_000n,
+        customerPaysDisplay: '0.085 BCH',
         routePoolCount: 2,
         quoteProtectionBps: 100n,
         trades: [trade],
       },
     });
+    expect(refreshedRequest.customerPaysDisplay).toBe('0.084 BCH');
+    expect(refreshedRequest.proposal.maxBchSats).toBe(8_400_000n);
+    expect(refreshedRequest.proposal.route.summary.supply).toBe(8_400_000n);
+    expect(refreshedRequest.proposal.merchantTokenAmountAtomic).toBe(1_000n);
     expect(refreshedRequest.merchantAddress).toBe(request.merchantAddress);
   });
 });

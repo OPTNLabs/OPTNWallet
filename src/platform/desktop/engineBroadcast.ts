@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { BroadcastAuthorization } from '../../utils/broadcastErrors';
 import { store } from '../../state/store';
 
 /** A refusal before handoff whose wording is ours, safe to show as is. */
@@ -15,7 +16,8 @@ export async function submitSignedTransaction(
   rawHex: string,
   walletId: number | null,
   sessionGeneration: number,
-  network: string
+  network: string,
+  authorization?: BroadcastAuthorization
 ): Promise<BroadcastResponse> {
   let submitted = false;
   const stillSelected = () => {
@@ -48,6 +50,15 @@ export async function submitSignedTransaction(
         'This wallet is not open in the shared engine. Lock it and open it again with its password before sending.'
       );
     }
+    try {
+      authorization?.check();
+    } catch (error) {
+      throw new NotSubmitted(
+        error instanceof Error
+          ? error.message
+          : 'Payment authorization changed.'
+      );
+    }
     submitted = true;
     const response = await invoke<BroadcastResponse>('optn_wallet_broadcast', {
       request: {
@@ -55,6 +66,9 @@ export async function submitSignedTransaction(
         epoch: session.epoch,
         network,
         raw_hex: rawHex,
+        ...(authorization?.expiresAt !== undefined && {
+          expires_at_ms: authorization.expiresAt,
+        }),
       },
     });
     if (

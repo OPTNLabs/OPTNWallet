@@ -8,6 +8,9 @@ const mockGetContractInstanceByAddress = vi.fn();
 const mockGetContractUnlockFunction = vi.fn();
 
 let providerSendRawResponse: unknown = 'txid-ok';
+const connect = vi.fn(async () => {});
+const disconnect = vi.fn(async () => true);
+const sendRaw = vi.fn(async () => providerSendRawResponse);
 const txBuilderInstances: Array<{
   addInputs: ReturnType<typeof vi.fn>;
   addOutputs: ReturnType<typeof vi.fn>;
@@ -23,7 +26,9 @@ vi.mock('cashscript', () => {
       this.network = network;
     }
     getBlockHeight = vi.fn(async () => 777);
-    sendRawTransaction = vi.fn(async () => providerSendRawResponse);
+    connect = connect;
+    disconnect = disconnect;
+    sendRawTransaction = sendRaw;
   }
 
   class MockTransactionBuilder {
@@ -89,6 +94,24 @@ describe('TransactionBuilderHelper', () => {
     vi.clearAllMocks();
     txBuilderInstances.length = 0;
     providerSendRawResponse = 'txid-ok';
+  });
+
+  it('checks merchant authorization after connecting and releases the connection', async () => {
+    let approved = true;
+    connect.mockImplementationOnce(async () => {
+      approved = false;
+    });
+    await expect(
+      TransactionBuilderHelper().sendTransaction('aa', () => {
+        if (!approved) throw new Error('Proposal expired.');
+      })
+    ).rejects.toThrow('Proposal expired.');
+    expect(sendRaw).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    await expect(
+      TransactionBuilderHelper().sendTransaction('bb', () => {})
+    ).resolves.toBe('txid-ok');
+    expect(sendRaw).toHaveBeenCalledWith('bb');
   });
 
   it('buildTransaction preserves output order when OP_RETURN is between standard outputs', async () => {
@@ -231,7 +254,9 @@ describe('TransactionBuilderHelper', () => {
         source: 'function unlockWithTime() { return tx.time > 0; }',
       },
     });
-    mockGetContractUnlockFunction.mockResolvedValue({ unlocker: 'contract-unlocker' });
+    mockGetContractUnlockFunction.mockResolvedValue({
+      unlocker: 'contract-unlocker',
+    });
 
     const helper = TransactionBuilderHelper();
     await helper.buildTransaction(

@@ -17,10 +17,19 @@ export function classifyCauldronQuoteFailure(message: string): {
   if (lower.includes('changed on chain before this quote could be built')) {
     return { kind: 'market-changed', message };
   }
-  if (lower.includes('no cauldron quote is currently available for that amount')) {
+  if (
+    /no (?:dex|swap|cauldron) quote is currently available for that amount/.test(
+      lower
+    )
+  ) {
     return { kind: 'no-route', message };
   }
-  if (lower.includes('no executable cauldron pools are currently confirmed on chain')) {
+  if (
+    /no executable (?:dex|cauldron) pools are currently confirmed on chain/.test(
+      lower
+    ) ||
+    lower.includes('no current pool outpoints could be confirmed')
+  ) {
     return { kind: 'no-confirmed-pools', message };
   }
   if (lower.includes('rate limit')) {

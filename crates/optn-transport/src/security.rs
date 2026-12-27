@@ -11,6 +11,8 @@ pub struct WalletBroadcastRequest {
     pub epoch: u64,
     pub network: String,
     pub raw_hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

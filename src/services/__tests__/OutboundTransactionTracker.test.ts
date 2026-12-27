@@ -153,6 +153,35 @@ describe('OutboundTransactionTracker Fusion completion', () => {
     );
   });
 
+  it('keeps authorization-bound payments observe-only after restart and enrichment', async () => {
+    const { default: tracker } = await import('../OutboundTransactionTracker');
+    const args = { rawTx: '00', walletId: 5, source: 'wallet' };
+    const initial = await tracker.trackAttempt({
+      ...args,
+      requiresAuthorization: true,
+    });
+    expect(initial?.requiresAuthorization).toBe(true);
+    await tracker.trackAttempt(args);
+    const persisted = await tracker.getByTxid(initial!.txid, 5);
+    expect(persisted?.requiresAuthorization).toBe(true);
+    const stale = {
+      ...persisted!,
+      state: 'submitted' as const,
+      lastCheckedAt: new Date(0).toISOString(),
+    };
+    expect(tracker.shouldRebroadcast(stale)).toBe(false);
+    expect(
+      tracker.shouldRebroadcast({
+        ...stale,
+        requiresAuthorization: undefined,
+        sourceLabel: 'Merchant Pay',
+      })
+    ).toBe(false);
+    expect(
+      tracker.shouldRebroadcast({ ...stale, requiresAuthorization: undefined })
+    ).toBe(true);
+  });
+
   it('persists the Tor-only route on server Fusion records', async () => {
     const { default: OutboundTransactionTracker } = await import(
       '../OutboundTransactionTracker'

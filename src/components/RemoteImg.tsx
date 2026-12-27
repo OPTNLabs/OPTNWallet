@@ -12,13 +12,23 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
   /** Shown while loading and when there is no image. Without one, an empty
    *  box of the image's size keeps the layout and its alt text. */
   fallback?: ReactNode;
+  onSourceUnavailable?: () => void;
 };
 
 /** An `<img>` whose remote source never loads from the webview directly. */
-export function RemoteImg({ src, fallback, onError, ...rest }: Props) {
+export function RemoteImg({
+  src,
+  fallback,
+  onError,
+  onSourceUnavailable,
+  ...rest
+}: Props) {
   const resolved = useRemoteImageSrc(src);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [resolved]);
+  useEffect(() => {
+    if (src && resolved === null) onSourceUnavailable?.();
+  }, [src, resolved, onSourceUnavailable]);
   if (!resolved || failed) {
     if (fallback !== undefined) return <>{fallback}</>;
     const { alt, className, style } = rest;

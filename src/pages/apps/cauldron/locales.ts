@@ -8,13 +8,13 @@ export const CAULDRON_MODULE_ID = 'cauldron' as const;
 
 const messages: AddonModuleLocaleMessages = {
   en: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Flip swap direction',
     'module.syncingPool': 'Syncing pool data from the indexer',
     'module.poolSynced': 'Pool data synced from the indexer',
     'module.liquidity': 'Liquidity',
     'module.noLps': 'No LPs.',
-    'module.reviewSwap': 'Review Cauldron swap',
+    'module.reviewSwap': 'Review DEX swap',
     'module.reviewWarnings': 'Review warnings, then slide.',
     'module.slideConfirm': 'Slide to confirm.',
     'module.pay': 'Pay',
@@ -30,13 +30,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'Fee-based APY',
   },
   es: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Invertir dirección del intercambio',
     'module.syncingPool': 'Sincronizando datos del pool desde el indexador',
     'module.poolSynced': 'Datos del pool sincronizados desde el indexador',
     'module.liquidity': 'Liquidez',
     'module.noLps': 'No hay proveedores de liquidez.',
-    'module.reviewSwap': 'Revisar intercambio de Cauldron',
+    'module.reviewSwap': 'Revisar intercambio de DEX',
     'module.reviewWarnings': 'Revisa las advertencias y desliza.',
     'module.slideConfirm': 'Desliza para confirmar.',
     'module.pay': 'Pagar',
@@ -52,13 +52,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY por comisiones',
   },
   'pt-BR': {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Inverter direção da troca',
     'module.syncingPool': 'Sincronizando dados do pool pelo indexador',
     'module.poolSynced': 'Dados do pool sincronizados pelo indexador',
     'module.liquidity': 'Liquidez',
     'module.noLps': 'Nenhum provedor de liquidez.',
-    'module.reviewSwap': 'Revisar troca do Cauldron',
+    'module.reviewSwap': 'Revisar troca do DEX',
     'module.reviewWarnings': 'Revise os avisos e deslize.',
     'module.slideConfirm': 'Deslize para confirmar.',
     'module.pay': 'Pagar',
@@ -74,13 +74,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY baseado em taxas',
   },
   'zh-CN': {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': '切换兑换方向',
     'module.syncingPool': '正在从索引器同步池数据',
     'module.poolSynced': '池数据已从索引器同步',
     'module.liquidity': '流动性',
     'module.noLps': '没有流动性提供者。',
-    'module.reviewSwap': '审核 Cauldron 兑换',
+    'module.reviewSwap': '审核 DEX 兑换',
     'module.reviewWarnings': '查看警告后滑动确认。',
     'module.slideConfirm': '滑动确认。',
     'module.pay': '支付',
@@ -96,13 +96,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': '基于费用的 APY',
   },
   'zh-TW': {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': '切換兌換方向',
     'module.syncingPool': '正在從索引器同步池資料',
     'module.poolSynced': '池資料已從索引器同步',
     'module.liquidity': '流動性',
     'module.noLps': '沒有流動性提供者。',
-    'module.reviewSwap': '檢視 Cauldron 兌換',
+    'module.reviewSwap': '檢視 DEX 兌換',
     'module.reviewWarnings': '檢視警告後滑動確認。',
     'module.slideConfirm': '滑動確認。',
     'module.pay': '支付',
@@ -118,13 +118,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': '依費用計算的 APY',
   },
   vi: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Đảo chiều hoán đổi',
     'module.syncingPool': 'Đang đồng bộ dữ liệu pool từ bộ lập chỉ mục',
     'module.poolSynced': 'Đã đồng bộ dữ liệu pool từ bộ lập chỉ mục',
     'module.liquidity': 'Thanh khoản',
     'module.noLps': 'Không có nhà cung cấp thanh khoản.',
-    'module.reviewSwap': 'Xem lại hoán đổi Cauldron',
+    'module.reviewSwap': 'Xem lại hoán đổi DEX',
     'module.reviewWarnings': 'Xem cảnh báo rồi vuốt.',
     'module.slideConfirm': 'Vuốt để xác nhận.',
     'module.pay': 'Thanh toán',
@@ -140,13 +140,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY theo phí',
   },
   ar: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'عكس اتجاه المبادلة',
     'module.syncingPool': 'جارٍ مزامنة بيانات المجمع من المفهرس',
     'module.poolSynced': 'تمت مزامنة بيانات المجمع من المفهرس',
     'module.liquidity': 'السيولة',
     'module.noLps': 'لا يوجد مزودو سيولة.',
-    'module.reviewSwap': 'مراجعة مبادلة Cauldron',
+    'module.reviewSwap': 'مراجعة مبادلة DEX',
     'module.reviewWarnings': 'راجع التحذيرات ثم اسحب.',
     'module.slideConfirm': 'اسحب للتأكيد.',
     'module.pay': 'الدفع',
@@ -162,14 +162,14 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY حسب الرسوم',
   },
   fr: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Inverser le sens de l’échange',
     'module.syncingPool':
       'Synchronisation des données du pool depuis l’indexeur',
     'module.poolSynced': 'Données du pool synchronisées depuis l’indexeur',
     'module.liquidity': 'Liquidité',
     'module.noLps': 'Aucun fournisseur de liquidité.',
-    'module.reviewSwap': 'Vérifier l’échange Cauldron',
+    'module.reviewSwap': 'Vérifier l’échange DEX',
     'module.reviewWarnings':
       'Vérifiez les avertissements, puis faites glisser.',
     'module.slideConfirm': 'Faites glisser pour confirmer.',
@@ -186,13 +186,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY lié aux frais',
   },
   ko: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': '교환 방향 전환',
     'module.syncingPool': '인덱서에서 풀 데이터를 동기화하는 중',
     'module.poolSynced': '인덱서에서 풀 데이터를 동기화했습니다',
     'module.liquidity': '유동성',
     'module.noLps': '유동성 공급자가 없습니다.',
-    'module.reviewSwap': 'Cauldron 교환 검토',
+    'module.reviewSwap': 'DEX 교환 검토',
     'module.reviewWarnings': '경고를 확인한 후 밀어서 진행합니다.',
     'module.slideConfirm': '밀어서 확인합니다.',
     'module.pay': '지불',
@@ -208,13 +208,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': '수수료 기반 APY',
   },
   ja: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': '交換方向を反転',
     'module.syncingPool': 'インデクサーからプールデータを同期中',
     'module.poolSynced': 'インデクサーからプールデータを同期しました',
     'module.liquidity': '流動性',
     'module.noLps': '流動性提供者はいません。',
-    'module.reviewSwap': 'Cauldron交換を確認',
+    'module.reviewSwap': 'DEX交換を確認',
     'module.reviewWarnings': '警告を確認してからスライドします。',
     'module.slideConfirm': 'スライドして確認します。',
     'module.pay': '支払い',
@@ -230,13 +230,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': '手数料ベースのAPY',
   },
   ru: {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Изменить направление обмена',
     'module.syncingPool': 'Синхронизация данных пула с индексатором',
     'module.poolSynced': 'Данные пула синхронизированы с индексатором',
     'module.liquidity': 'Ликвидность',
     'module.noLps': 'Поставщиков ликвидности нет.',
-    'module.reviewSwap': 'Проверить обмен Cauldron',
+    'module.reviewSwap': 'Проверить обмен DEX',
     'module.reviewWarnings': 'Проверьте предупреждения и сдвиньте ползунок.',
     'module.slideConfirm': 'Сдвиньте для подтверждения.',
     'module.pay': 'Оплата',
@@ -252,13 +252,13 @@ const messages: AddonModuleLocaleMessages = {
     'module.feeApy': 'APY от комиссий',
   },
   'ha-NG': {
-    'module.title': 'Cauldron',
+    'module.title': 'DEX',
     'module.flipDirection': 'Juya hanyar musayar',
     'module.syncingPool': 'Ana daidaita bayanan wurin daga indexer',
     'module.poolSynced': 'An daidaita bayanan wurin daga indexer',
     'module.liquidity': 'Liquidity',
     'module.noLps': 'Babu masu samar da liquidity.',
-    'module.reviewSwap': 'Duba musayar Cauldron',
+    'module.reviewSwap': 'Duba musayar DEX',
     'module.reviewWarnings': 'Duba gargadi sannan ka ja.',
     'module.slideConfirm': 'Ja don tabbatarwa.',
     'module.pay': 'Biya',
@@ -277,6 +277,10 @@ const messages: AddonModuleLocaleMessages = {
 
 const extraMessages: AddonModuleLocaleMessages = {
   en: {
+    'module.poolFeeTier': 'Pool fee',
+    'module.cauldronFixedFee': '0.3% (fixed)',
+    'module.guanacoPositionHistory':
+      'Activity history and fee APY are unavailable for this Guanaco position.',
     'module.swap': 'Swap',
     'module.pool': 'Pool',
     'module.youPay': 'You pay',
@@ -338,6 +342,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Price impact',
     'module.fees': 'Fees',
     'module.lpFee': 'LP fee',
+    'module.protocolFee': 'DEX protocol fee',
     'module.platformFee': 'Platform fee',
     'module.networkFee': 'Network fee',
     'module.minRoute': 'Min route',
@@ -354,8 +359,8 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'No recent LP activity is available yet.',
     'module.lpPosition': 'LP position',
     'module.selectToken': 'Select token',
-    'module.cauldronMarkets': 'Cauldron markets',
-    'module.noTokens': 'No Cauldron tokens are available right now.',
+    'module.cauldronMarkets': 'DEX markets',
+    'module.noTokens': 'No DEX tokens are available right now.',
     'module.noTokenMatches': 'No close token matches found.',
     'module.new': 'New',
     'module.syncingPoolPositions': 'Syncing pool positions from the indexer',
@@ -424,6 +429,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Impacto en el precio',
     'module.fees': 'Comisiones',
     'module.lpFee': 'Comisión del LP',
+    'module.protocolFee': 'Comisión del protocolo DEX',
     'module.platformFee': 'Comisión de la plataforma',
     'module.networkFee': 'Comisión de red',
     'module.minRoute': 'Ruta mínima',
@@ -437,17 +443,25 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.visibleWindowYield': 'Rendimiento visible',
     'module.history': 'Historial',
     'module.activity': 'Actividad',
+    'module.guanacoPositionHistory':
+      'El historial de actividad y el APY por comisiones de esta posición de Guanaco no están disponibles.',
+    'module.poolFeeTier': 'Comisión del pool',
+    'module.cauldronFixedFee': '0,3 % (fija)',
     'module.noRecentActivity': 'Aún no hay actividad reciente del LP.',
     'module.lpPosition': 'Posición del LP',
     'module.selectToken': 'Seleccionar token',
-    'module.cauldronMarkets': 'Mercados de Cauldron',
-    'module.noTokens': 'No hay tokens de Cauldron disponibles.',
+    'module.cauldronMarkets': 'Mercados de DEX',
+    'module.noTokens': 'No hay tokens de DEX disponibles.',
     'module.noTokenMatches': 'No se encontraron tokens similares.',
     'module.new': 'Nuevo',
     'module.syncingPoolPositions':
       'Sincronizando posiciones del pool desde el indexador',
   },
   'pt-BR': {
+    'module.poolFeeTier': 'Taxa do pool',
+    'module.cauldronFixedFee': '0.3% (fixa)',
+    'module.guanacoPositionHistory':
+      'O histórico e o APY das taxas estão indisponíveis para esta posição Guanaco.',
     'module.swap': 'Troca',
     'module.pool': 'Pool',
     'module.youPay': 'Você paga',
@@ -508,6 +522,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Impacto no preço',
     'module.fees': 'Taxas',
     'module.lpFee': 'Taxa do LP',
+    'module.protocolFee': 'Taxa do protocolo DEX',
     'module.platformFee': 'Taxa da plataforma',
     'module.networkFee': 'Taxa de rede',
     'module.minRoute': 'Rota mínima',
@@ -524,8 +539,8 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'Ainda não há atividade recente do LP.',
     'module.lpPosition': 'Posição do LP',
     'module.selectToken': 'Selecionar token',
-    'module.cauldronMarkets': 'Mercados do Cauldron',
-    'module.noTokens': 'Não há tokens do Cauldron disponíveis agora.',
+    'module.cauldronMarkets': 'Mercados do DEX',
+    'module.noTokens': 'Não há tokens do DEX disponíveis agora.',
     'module.noTokenMatches':
       'Nenhuma correspondência próxima de token foi encontrada.',
     'module.new': 'Novo',
@@ -533,6 +548,10 @@ const extraMessages: AddonModuleLocaleMessages = {
       'Sincronizando posições do pool pelo indexador',
   },
   'zh-CN': {
+    'module.poolFeeTier': '池费率',
+    'module.cauldronFixedFee': '0.3% (固定)',
+    'module.guanacoPositionHistory':
+      '此 Guanaco 仓位暂无活动记录和手续费年化收益率。',
     'module.swap': '兑换',
     'module.pool': '池',
     'module.youPay': '你支付',
@@ -591,6 +610,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': '价格影响',
     'module.fees': '费用',
     'module.lpFee': 'LP 费用',
+    'module.protocolFee': 'DEX 协议费',
     'module.platformFee': '平台费用',
     'module.networkFee': '网络费',
     'module.minRoute': '最小路径',
@@ -607,13 +627,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': '目前没有最近的 LP 活动。',
     'module.lpPosition': 'LP 仓位',
     'module.selectToken': '选择代币',
-    'module.cauldronMarkets': 'Cauldron 市场',
-    'module.noTokens': '目前没有可用的 Cauldron 代币。',
+    'module.cauldronMarkets': 'DEX 市场',
+    'module.noTokens': '目前没有可用的 DEX 代币。',
     'module.noTokenMatches': '未找到相近的代币匹配。',
     'module.new': '新建',
     'module.syncingPoolPositions': '正在从索引器同步池仓位',
   },
   'zh-TW': {
+    'module.poolFeeTier': '池費率',
+    'module.cauldronFixedFee': '0.3% (固定)',
+    'module.guanacoPositionHistory':
+      '此 Guanaco 部位暫無活動紀錄和手續費年化收益率。',
     'module.swap': '兌換',
     'module.pool': '池',
     'module.youPay': '你支付',
@@ -672,6 +696,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': '價格影響',
     'module.fees': '費用',
     'module.lpFee': 'LP 費用',
+    'module.protocolFee': 'DEX 協議費',
     'module.platformFee': '平台費用',
     'module.networkFee': '網路費',
     'module.minRoute': '最小路徑',
@@ -688,13 +713,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': '目前沒有最近的 LP 活動。',
     'module.lpPosition': 'LP 部位',
     'module.selectToken': '選取代幣',
-    'module.cauldronMarkets': 'Cauldron 市場',
-    'module.noTokens': '目前沒有可用的 Cauldron 代幣。',
+    'module.cauldronMarkets': 'DEX 市場',
+    'module.noTokens': '目前沒有可用的 DEX 代幣。',
     'module.noTokenMatches': '找不到相近的代幣符合項目。',
     'module.new': '新增',
     'module.syncingPoolPositions': '正在從索引器同步池部位',
   },
   vi: {
+    'module.poolFeeTier': 'Phí pool',
+    'module.cauldronFixedFee': '0.3% (cố định)',
+    'module.guanacoPositionHistory':
+      'Chưa có lịch sử hoạt động và APY từ phí cho vị thế Guanaco này.',
     'module.swap': 'Hoán đổi',
     'module.pool': 'Pool',
     'module.youPay': 'Bạn trả',
@@ -756,6 +785,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Ảnh hưởng giá',
     'module.fees': 'Phí',
     'module.lpFee': 'Phí LP',
+    'module.protocolFee': 'Phí giao thức DEX',
     'module.platformFee': 'Phí nền tảng',
     'module.networkFee': 'Phí mạng',
     'module.minRoute': 'Tuyến tối thiểu',
@@ -772,13 +802,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'Chưa có hoạt động LP gần đây.',
     'module.lpPosition': 'Vị thế LP',
     'module.selectToken': 'Chọn token',
-    'module.cauldronMarkets': 'Thị trường Cauldron',
-    'module.noTokens': 'Hiện không có token Cauldron.',
+    'module.cauldronMarkets': 'Thị trường DEX',
+    'module.noTokens': 'Hiện không có token DEX.',
     'module.noTokenMatches': 'Không tìm thấy token phù hợp.',
     'module.new': 'Mới',
     'module.syncingPoolPositions': 'Đang đồng bộ vị thế pool từ bộ lập chỉ mục',
   },
   ar: {
+    'module.poolFeeTier': 'رسوم المجمع',
+    'module.cauldronFixedFee': '0.3% (ثابتة)',
+    'module.guanacoPositionHistory':
+      'سجل النشاط والعائد السنوي للرسوم غير متاحين لمركز Guanaco هذا.',
     'module.swap': 'مبادلة',
     'module.pool': 'المجمع',
     'module.youPay': 'تدفع',
@@ -839,6 +873,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'تأثير السعر',
     'module.fees': 'الرسوم',
     'module.lpFee': 'رسوم LP',
+    'module.protocolFee': 'رسوم بروتوكول DEX',
     'module.platformFee': 'رسوم المنصة',
     'module.networkFee': 'رسوم الشبكة',
     'module.minRoute': 'الحد الأدنى للمسار',
@@ -855,13 +890,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'لا يوجد نشاط حديث لـ LP بعد.',
     'module.lpPosition': 'مركز LP',
     'module.selectToken': 'اختيار الرمز',
-    'module.cauldronMarkets': 'أسواق Cauldron',
-    'module.noTokens': 'لا توجد رموز Cauldron متاحة حاليًا.',
+    'module.cauldronMarkets': 'أسواق DEX',
+    'module.noTokens': 'لا توجد رموز DEX متاحة حاليًا.',
     'module.noTokenMatches': 'لم يتم العثور على رموز مشابهة.',
     'module.new': 'جديد',
     'module.syncingPoolPositions': 'جارٍ مزامنة مراكز المجمع من المفهرس',
   },
   fr: {
+    'module.poolFeeTier': 'Frais du pool',
+    'module.cauldronFixedFee': '0.3% (fixes)',
+    'module.guanacoPositionHistory':
+      'L’historique et le rendement annuel des frais sont indisponibles pour cette position Guanaco.',
     'module.swap': 'Échanger',
     'module.pool': 'Pool',
     'module.youPay': 'Vous payez',
@@ -926,6 +965,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Impact sur le prix',
     'module.fees': 'Frais',
     'module.lpFee': 'Frais du LP',
+    'module.protocolFee': 'Frais de protocole du DEX',
     'module.platformFee': 'Frais de la plateforme',
     'module.networkFee': 'Frais réseau',
     'module.minRoute': 'Route minimale',
@@ -942,14 +982,18 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'Aucune activité LP récente pour le moment.',
     'module.lpPosition': 'Position LP',
     'module.selectToken': 'Sélectionner un token',
-    'module.cauldronMarkets': 'Marchés Cauldron',
-    'module.noTokens': 'Aucun token Cauldron disponible pour le moment.',
+    'module.cauldronMarkets': 'Marchés DEX',
+    'module.noTokens': 'Aucun token DEX disponible pour le moment.',
     'module.noTokenMatches': 'Aucun token proche trouvé.',
     'module.new': 'Nouveau',
     'module.syncingPoolPositions':
       'Synchronisation des positions du pool depuis l’indexeur',
   },
   ko: {
+    'module.poolFeeTier': '풀 수수료',
+    'module.cauldronFixedFee': '0.3% (고정)',
+    'module.guanacoPositionHistory':
+      '이 Guanaco 포지션의 활동 내역과 수수료 연수익률은 제공되지 않습니다.',
     'module.swap': '교환',
     'module.pool': '풀',
     'module.youPay': '지불',
@@ -1011,6 +1055,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': '가격 영향',
     'module.fees': '수수료',
     'module.lpFee': 'LP 수수료',
+    'module.protocolFee': 'DEX 프로토콜 수수료',
     'module.platformFee': '플랫폼 수수료',
     'module.networkFee': '네트워크 수수료',
     'module.minRoute': '최소 경로',
@@ -1027,13 +1072,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': '최근 LP 활동이 아직 없습니다.',
     'module.lpPosition': 'LP 포지션',
     'module.selectToken': '토큰 선택',
-    'module.cauldronMarkets': 'Cauldron 시장',
-    'module.noTokens': '현재 사용 가능한 Cauldron 토큰이 없습니다.',
+    'module.cauldronMarkets': 'DEX 시장',
+    'module.noTokens': '현재 사용 가능한 DEX 토큰이 없습니다.',
     'module.noTokenMatches': '일치하는 토큰을 찾을 수 없습니다.',
     'module.new': '새로 만들기',
     'module.syncingPoolPositions': '인덱서에서 풀 포지션을 동기화하는 중',
   },
   ja: {
+    'module.poolFeeTier': 'プール手数料',
+    'module.cauldronFixedFee': '0.3% (固定)',
+    'module.guanacoPositionHistory':
+      'この Guanaco ポジションの取引履歴と手数料の年利は表示できません。',
     'module.swap': '交換',
     'module.pool': 'プール',
     'module.youPay': '支払う',
@@ -1095,6 +1144,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': '価格への影響',
     'module.fees': '手数料',
     'module.lpFee': 'LP手数料',
+    'module.protocolFee': 'DEXプロトコル手数料',
     'module.platformFee': 'プラットフォーム手数料',
     'module.networkFee': 'ネットワーク手数料',
     'module.minRoute': '最小ルート',
@@ -1111,13 +1161,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': '最近のLPアクティビティはまだありません。',
     'module.lpPosition': 'LPポジション',
     'module.selectToken': 'トークンを選択',
-    'module.cauldronMarkets': 'Cauldron市場',
-    'module.noTokens': '現在利用できるCauldronトークンはありません。',
+    'module.cauldronMarkets': 'DEX市場',
+    'module.noTokens': '現在利用できるDEXトークンはありません。',
     'module.noTokenMatches': '近いトークンは見つかりませんでした。',
     'module.new': '新規',
     'module.syncingPoolPositions': 'インデクサーからプールポジションを同期中',
   },
   ru: {
+    'module.poolFeeTier': 'Комиссия пула',
+    'module.cauldronFixedFee': '0.3% (фикс.)',
+    'module.guanacoPositionHistory':
+      'История операций и годовая доходность комиссий для этой позиции Guanaco недоступны.',
     'module.swap': 'Обмен',
     'module.pool': 'Пул',
     'module.youPay': 'Вы платите',
@@ -1181,6 +1235,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Влияние на цену',
     'module.fees': 'Комиссии',
     'module.lpFee': 'Комиссия LP',
+    'module.protocolFee': 'Комиссия протокола DEX',
     'module.platformFee': 'Комиссия платформы',
     'module.networkFee': 'Комиссия сети',
     'module.minRoute': 'Минимальный маршрут',
@@ -1197,13 +1252,17 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'Недавней активности LP пока нет.',
     'module.lpPosition': 'Позиция LP',
     'module.selectToken': 'Выбрать токен',
-    'module.cauldronMarkets': 'Рынки Cauldron',
-    'module.noTokens': 'Доступных токенов Cauldron сейчас нет.',
+    'module.cauldronMarkets': 'Рынки DEX',
+    'module.noTokens': 'Доступных токенов DEX сейчас нет.',
     'module.noTokenMatches': 'Подходящие токены не найдены.',
     'module.new': 'Новый',
     'module.syncingPoolPositions': 'Синхронизация позиций пула с индексатором',
   },
   'ha-NG': {
+    'module.poolFeeTier': 'Kuɗin tafki',
+    'module.cauldronFixedFee': '0.3% (tsayayye)',
+    'module.guanacoPositionHistory':
+      'Babu tarihin ayyuka ko APY na kuɗaɗen tafki ga wannan matsayin Guanaco.',
     'module.swap': 'Musaya',
     'module.pool': 'Wurin',
     'module.youPay': 'Kana biya',
@@ -1266,6 +1325,7 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.priceImpact': 'Tasirin farashi',
     'module.fees': 'Kuɗaɗe',
     'module.lpFee': 'Kuɗin LP',
+    'module.protocolFee': 'Kuɗin ƙa’idar DEX',
     'module.platformFee': 'Kuɗin dandamali',
     'module.networkFee': 'Kuɗin hanyar sadarwa',
     'module.minRoute': 'Mafi ƙarancin hanya',
@@ -1282,8 +1342,8 @@ const extraMessages: AddonModuleLocaleMessages = {
     'module.noRecentActivity': 'Babu aikin LP na baya-bayan nan tukuna.',
     'module.lpPosition': 'Matsayin LP',
     'module.selectToken': 'Zaɓi token',
-    'module.cauldronMarkets': 'Kasuwannin Cauldron',
-    'module.noTokens': 'Babu token na Cauldron da ke samuwa yanzu.',
+    'module.cauldronMarkets': 'Kasuwannin DEX',
+    'module.noTokens': 'Babu token na DEX da ke samuwa yanzu.',
     'module.noTokenMatches': 'Ba a sami token mai kama ba.',
     'module.new': 'Sabo',
     'module.syncingPoolPositions': 'Ana daidaita matsayin wurin daga indexer',
@@ -1292,8 +1352,8 @@ const extraMessages: AddonModuleLocaleMessages = {
 
 const statusMessages: AddonModuleLocaleMessages = {
   en: {
-    'module.errorLoadMarkets': 'Failed to load Cauldron markets',
-    'module.errorLoadPools': 'Failed to load Cauldron pools',
+    'module.errorLoadMarkets': 'Failed to load DEX markets',
+    'module.errorLoadPools': 'Failed to load DEX pools',
     'module.marketRatio':
       'Market ratio: {tokenAmount} {symbol} for {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed': 'LP refresh failed. Showing cached pools.',
@@ -1303,18 +1363,17 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Pool BCH amount exceeds your spendable BCH balance after the network fee buffer.',
     'module.poolTokenExceedsBalance':
       'Pool {symbol} amount exceeds your available token balance.',
-    'module.pickToken': 'Pick a Cauldron token first.',
+    'module.pickToken': 'Pick a DEX token first.',
     'module.validAmount': 'Enter a valid amount greater than zero.',
-    'module.noActivePools':
-      'No active Cauldron pools were found for this token.',
+    'module.noActivePools': 'No active DEX pools were found for this token.',
     'module.minimumRouteAmount':
       'That amount is below the current minimum routable market size. The market currently needs at least {amount} to build an executable route.',
     'module.marketChanged':
-      'The visible Cauldron market changed on chain before this quote could be built. Refresh and try again.',
+      'The visible DEX market changed on chain before this quote could be built. Refresh and try again.',
     'module.noQuoteAvailable':
-      'No Cauldron quote is currently available for that amount.',
+      'No DEX quote is currently available for that amount.',
     'module.noExecutableRoute':
-      'Cauldron could not build a route with any executable pools for this direction. Refresh and try again.',
+      'DEX could not build a route with any executable pools for this direction. Refresh and try again.',
     'module.noSettlementAddress': 'No wallet settlement address is available.',
     'module.routeComplex':
       'This route uses {count} pools, which is more complex than a typical swap.',
@@ -1336,14 +1395,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Current BCH-to-{symbol} liquidity can only absorb about {amount}. The BCH from this quote would be larger than the market can currently route back into {symbol}.',
     'module.cachedPoolsWarning':
       'Chain confirmation was rate-limited, so this quote used the already-visible pool set. Submit still re-checks chain state before broadcasting.',
-    'module.unableToQuote': 'Unable to quote Cauldron swap',
+    'module.unableToQuote': 'Unable to quote DEX swap',
     'module.refreshQuote': 'Refresh the quote before swapping.',
     'module.quoteExpiredChanged':
-      'Cauldron quote expired because one or more reviewed pools changed on chain. Get a fresh quote before submitting.',
+      'DEX quote expired because one or more reviewed pools changed on chain. Get a fresh quote before submitting.',
     'module.quoteExpiredState':
-      'Cauldron quote expired against the latest confirmed pool state. Refresh the quote and try again.',
+      'DEX quote expired against the latest confirmed pool state. Refresh the quote and try again.',
     'module.routeRefreshFailed':
-      'Cauldron could not refresh this route with any executable pools for this direction.',
+      'DEX could not refresh this route with any executable pools for this direction.',
     'module.slippageLimit':
       'The refreshed quote fell below your slippage limit.',
     'module.freshQuoteReview': 'Get a fresh quote before reviewing this swap.',
@@ -1357,8 +1416,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Swap handoff pending visibility: {txid}. Keep the txid and avoid sending it again until it appears in history.',
     'module.swapBroadcastedMessage': 'Swap broadcasted: {txid}',
     'module.swapFailed': 'Swap failed',
-    'module.cauldronSwapFailed': 'Cauldron swap failed',
-    'module.pickTokenCreate': 'Pick a Cauldron token before creating a pool.',
+    'module.cauldronSwapFailed': 'DEX swap failed',
+    'module.pickTokenCreate': 'Pick a DEX token before creating a pool.',
     'module.validPoolBch': 'Enter a valid BCH amount for the pool.',
     'module.validPoolToken': 'Enter a valid {symbol} amount for the pool.',
     'module.noWalletAddress':
@@ -1371,7 +1430,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Pool withdrawal submitted',
     'module.poolWithdrawalBroadcasted': 'Pool withdrawal broadcasted',
     'module.poolWithdrawalMessage': 'Pool withdrawal submitted: {txid}',
-    'module.unableWithdrawPool': 'Unable to withdraw Cauldron pool',
+    'module.unableWithdrawPool': 'Unable to withdraw DEX pool',
     'module.broadcastingPoolCreation': 'Broadcasting pool creation',
     'module.poolReviewMissingCategory':
       'Pool review is missing a token category.',
@@ -1379,12 +1438,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolCreationBroadcasted': 'Pool creation broadcasted',
     'module.poolSubmitted': 'Pool submitted: {txid}',
     'module.poolBroadcastFailed': 'Pool broadcast failed',
-    'module.unableSubmitPool': 'Unable to submit Cauldron pool transaction',
+    'module.unableSubmitPool': 'Unable to submit DEX pool transaction',
     'module.adjustedToRange': 'Adjusted to fit range.',
   },
   es: {
-    'module.errorLoadMarkets': 'No se pudieron cargar los mercados de Cauldron',
-    'module.errorLoadPools': 'No se pudieron cargar los pools de Cauldron',
+    'module.errorLoadMarkets': 'No se pudieron cargar los mercados de DEX',
+    'module.errorLoadPools': 'No se pudieron cargar los pools de DEX',
     'module.marketRatio':
       'Proporción de mercado: {tokenAmount} {symbol} por {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -1395,18 +1454,18 @@ const statusMessages: AddonModuleLocaleMessages = {
       'La cantidad de BCH del pool supera tu saldo de BCH disponible después de la reserva de comisión de red.',
     'module.poolTokenExceedsBalance':
       'La cantidad de {symbol} del pool supera tu saldo de tokens disponible.',
-    'module.pickToken': 'Elige primero un token de Cauldron.',
+    'module.pickToken': 'Elige primero un token de DEX.',
     'module.validAmount': 'Introduce una cantidad válida mayor que cero.',
     'module.noActivePools':
-      'No se encontraron pools activos de Cauldron para este token.',
+      'No se encontraron pools activos de DEX para este token.',
     'module.minimumRouteAmount':
       'La cantidad está por debajo del mínimo enrutable actual. El mercado necesita al menos {amount} para crear una ruta ejecutable.',
     'module.marketChanged':
-      'El mercado visible de Cauldron cambió en la cadena antes de crear esta cotización. Actualiza e inténtalo de nuevo.',
+      'El mercado visible de DEX cambió en la cadena antes de crear esta cotización. Actualiza e inténtalo de nuevo.',
     'module.noQuoteAvailable':
-      'No hay una cotización de Cauldron disponible para esa cantidad.',
+      'No hay una cotización de DEX disponible para esa cantidad.',
     'module.noExecutableRoute':
-      'Cauldron no pudo crear una ruta con pools ejecutables en esta dirección. Actualiza e inténtalo de nuevo.',
+      'DEX no pudo crear una ruta con pools ejecutables en esta dirección. Actualiza e inténtalo de nuevo.',
     'module.noSettlementAddress':
       'No hay una dirección de liquidación disponible en la cartera.',
     'module.routeComplex':
@@ -1430,14 +1489,14 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.cachedPoolsWarning':
       'La confirmación de la cadena fue limitada, por lo que se usó el conjunto de pools visible. El envío volverá a comprobar la cadena.',
     'module.unableToQuote':
-      'No se pudo obtener la cotización del intercambio de Cauldron',
+      'No se pudo obtener la cotización del intercambio de DEX',
     'module.refreshQuote': 'Actualiza la cotización antes de intercambiar.',
     'module.quoteExpiredChanged':
-      'La cotización de Cauldron caducó porque cambiaron pools revisados en la cadena. Obtén una cotización nueva.',
+      'La cotización de DEX caducó porque cambiaron pools revisados en la cadena. Obtén una cotización nueva.',
     'module.quoteExpiredState':
-      'La cotización de Cauldron caducó frente al estado confirmado más reciente. Actualízala e inténtalo de nuevo.',
+      'La cotización de DEX caducó frente al estado confirmado más reciente. Actualízala e inténtalo de nuevo.',
     'module.routeRefreshFailed':
-      'Cauldron no pudo actualizar esta ruta con pools ejecutables en esta dirección.',
+      'DEX no pudo actualizar esta ruta con pools ejecutables en esta dirección.',
     'module.slippageLimit':
       'La cotización actualizada quedó por debajo de tu límite de deslizamiento.',
     'module.freshQuoteReview':
@@ -1452,9 +1511,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Intercambio pendiente de visibilidad: {txid}. Conserva el ID y no lo envíes otra vez hasta que aparezca en el historial.',
     'module.swapBroadcastedMessage': 'Intercambio difundido: {txid}',
     'module.swapFailed': 'Intercambio fallido',
-    'module.cauldronSwapFailed': 'Falló el intercambio de Cauldron',
-    'module.pickTokenCreate':
-      'Elige un token de Cauldron antes de crear un pool.',
+    'module.cauldronSwapFailed': 'Falló el intercambio de DEX',
+    'module.pickTokenCreate': 'Elige un token de DEX antes de crear un pool.',
     'module.validPoolBch': 'Introduce una cantidad válida de BCH para el pool.',
     'module.validPoolToken':
       'Introduce una cantidad válida de {symbol} para el pool.',
@@ -1468,7 +1526,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Retiro del pool enviado',
     'module.poolWithdrawalBroadcasted': 'Retiro del pool difundido',
     'module.poolWithdrawalMessage': 'Retiro del pool enviado: {txid}',
-    'module.unableWithdrawPool': 'No se pudo retirar el pool de Cauldron',
+    'module.unableWithdrawPool': 'No se pudo retirar el pool de DEX',
     'module.broadcastingPoolCreation': 'Difundiendo la creación del pool',
     'module.poolReviewMissingCategory':
       'La revisión del pool no incluye una categoría de token.',
@@ -1477,13 +1535,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolSubmitted': 'Pool enviado: {txid}',
     'module.poolBroadcastFailed': 'Falló la difusión del pool',
     'module.unableSubmitPool':
-      'No se pudo enviar la transacción del pool de Cauldron',
+      'No se pudo enviar la transacción del pool de DEX',
     'module.adjustedToRange': 'Ajustado al rango.',
   },
   'pt-BR': {
-    'module.errorLoadMarkets':
-      'Não foi possível carregar os mercados do Cauldron',
-    'module.errorLoadPools': 'Não foi possível carregar os pools do Cauldron',
+    'module.errorLoadMarkets': 'Não foi possível carregar os mercados do DEX',
+    'module.errorLoadPools': 'Não foi possível carregar os pools do DEX',
     'module.marketRatio':
       'Proporção de mercado: {tokenAmount} {symbol} por {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -1494,18 +1551,18 @@ const statusMessages: AddonModuleLocaleMessages = {
       'O BCH do pool excede seu saldo de BCH disponível após a reserva da taxa de rede.',
     'module.poolTokenExceedsBalance':
       'A quantidade de {symbol} do pool excede seu saldo de tokens disponível.',
-    'module.pickToken': 'Escolha primeiro um token do Cauldron.',
+    'module.pickToken': 'Escolha primeiro um token do DEX.',
     'module.validAmount': 'Insira um valor válido maior que zero.',
     'module.noActivePools':
-      'Nenhum pool ativo do Cauldron foi encontrado para este token.',
+      'Nenhum pool ativo do DEX foi encontrado para este token.',
     'module.minimumRouteAmount':
       'Esse valor está abaixo do mínimo roteável atual. O mercado precisa de pelo menos {amount} para criar uma rota executável.',
     'module.marketChanged':
-      'O mercado visível do Cauldron mudou na rede antes de criar esta cotação. Atualize e tente novamente.',
+      'O mercado visível do DEX mudou na rede antes de criar esta cotação. Atualize e tente novamente.',
     'module.noQuoteAvailable':
-      'Não há cotação do Cauldron disponível para esse valor.',
+      'Não há cotação do DEX disponível para esse valor.',
     'module.noExecutableRoute':
-      'O Cauldron não conseguiu criar uma rota com pools executáveis nesta direção. Atualize e tente novamente.',
+      'O DEX não conseguiu criar uma rota com pools executáveis nesta direção. Atualize e tente novamente.',
     'module.noSettlementAddress':
       'Nenhum endereço de liquidação da carteira está disponível.',
     'module.routeComplex':
@@ -1528,15 +1585,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'A liquidez atual de BCH para {symbol} absorve apenas cerca de {amount}. O BCH desta cotação excederia a capacidade de rota para {symbol}.',
     'module.cachedPoolsWarning':
       'A confirmação da rede sofreu limitação, então esta cotação usou os pools já visíveis. O envio ainda verifica a rede antes da transmissão.',
-    'module.unableToQuote':
-      'Não foi possível obter a cotação da troca do Cauldron',
+    'module.unableToQuote': 'Não foi possível obter a cotação da troca do DEX',
     'module.refreshQuote': 'Atualize a cotação antes de trocar.',
     'module.quoteExpiredChanged':
-      'A cotação do Cauldron expirou porque um ou mais pools revisados mudaram na rede. Obtenha uma nova cotação.',
+      'A cotação do DEX expirou porque um ou mais pools revisados mudaram na rede. Obtenha uma nova cotação.',
     'module.quoteExpiredState':
-      'A cotação do Cauldron expirou diante do estado confirmado mais recente. Atualize e tente novamente.',
+      'A cotação do DEX expirou diante do estado confirmado mais recente. Atualize e tente novamente.',
     'module.routeRefreshFailed':
-      'O Cauldron não conseguiu atualizar esta rota com pools executáveis nesta direção.',
+      'O DEX não conseguiu atualizar esta rota com pools executáveis nesta direção.',
     'module.slippageLimit':
       'A cotação atualizada ficou abaixo do seu limite de derrapagem.',
     'module.freshQuoteReview':
@@ -1551,9 +1607,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Troca aguardando visibilidade: {txid}. Guarde o ID e não envie novamente até ele aparecer no histórico.',
     'module.swapBroadcastedMessage': 'Troca transmitida: {txid}',
     'module.swapFailed': 'Falha na troca',
-    'module.cauldronSwapFailed': 'Falha na troca do Cauldron',
-    'module.pickTokenCreate':
-      'Escolha um token do Cauldron antes de criar um pool.',
+    'module.cauldronSwapFailed': 'Falha na troca do DEX',
+    'module.pickTokenCreate': 'Escolha um token do DEX antes de criar um pool.',
     'module.validPoolBch': 'Insira um valor válido de BCH para o pool.',
     'module.validPoolToken': 'Insira um valor válido de {symbol} para o pool.',
     'module.noWalletAddress':
@@ -1566,7 +1621,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Saque do pool enviado',
     'module.poolWithdrawalBroadcasted': 'Saque do pool transmitido',
     'module.poolWithdrawalMessage': 'Saque do pool enviado: {txid}',
-    'module.unableWithdrawPool': 'Não foi possível sacar o pool do Cauldron',
+    'module.unableWithdrawPool': 'Não foi possível sacar o pool do DEX',
     'module.broadcastingPoolCreation': 'Transmitindo a criação do pool',
     'module.poolReviewMissingCategory':
       'A revisão do pool não contém uma categoria de token.',
@@ -1575,12 +1630,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolSubmitted': 'Pool enviado: {txid}',
     'module.poolBroadcastFailed': 'Falha ao transmitir o pool',
     'module.unableSubmitPool':
-      'Não foi possível enviar a transação do pool do Cauldron',
+      'Não foi possível enviar a transação do pool do DEX',
     'module.adjustedToRange': 'Ajustado ao intervalo.',
   },
   'zh-CN': {
-    'module.errorLoadMarkets': '无法加载 Cauldron 市场',
-    'module.errorLoadPools': '无法加载 Cauldron 池',
+    'module.errorLoadMarkets': '无法加载 DEX 市场',
+    'module.errorLoadPools': '无法加载 DEX 池',
     'module.marketRatio':
       '市场比例：{bchAmount} BCH 对应 {tokenAmount} {symbol}。{adjustment}',
     'module.lpRefreshFailed': 'LP 刷新失败，正在显示缓存的池。',
@@ -1589,16 +1644,16 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolBchExceedsBalance':
       '池 BCH 数量超过扣除网络费缓冲后的可用 BCH 余额。',
     'module.poolTokenExceedsBalance': '池 {symbol} 数量超过可用代币余额。',
-    'module.pickToken': '请先选择 Cauldron 代币。',
+    'module.pickToken': '请先选择 DEX 代币。',
     'module.validAmount': '请输入大于零的有效数量。',
-    'module.noActivePools': '未找到该代币的活跃 Cauldron 池。',
+    'module.noActivePools': '未找到该代币的活跃 DEX 池。',
     'module.minimumRouteAmount':
       '该数量低于当前可路由市场的最小值。市场至少需要 {amount} 才能建立可执行路线。',
     'module.marketChanged':
-      '报价建立前，链上的可见 Cauldron 市场已发生变化。请刷新后重试。',
-    'module.noQuoteAvailable': '当前没有该数量的 Cauldron 报价。',
+      '报价建立前，链上的可见 DEX 市场已发生变化。请刷新后重试。',
+    'module.noQuoteAvailable': '当前没有该数量的 DEX 报价。',
     'module.noExecutableRoute':
-      'Cauldron 无法在此方向使用可执行池建立路线。请刷新后重试。',
+      'DEX 无法在此方向使用可执行池建立路线。请刷新后重试。',
     'module.noSettlementAddress': '没有可用的钱包结算地址。',
     'module.routeComplex': '此路线使用 {count} 个池，比普通兑换更复杂。',
     'module.walletInputsWarning':
@@ -1618,13 +1673,13 @@ const statusMessages: AddonModuleLocaleMessages = {
       '当前 BCH 到 {symbol} 的流动性最多只能吸收约 {amount}。该报价产生的 BCH 超过市场当前路由回 {symbol} 的能力。',
     'module.cachedPoolsWarning':
       '链确认受到速率限制，因此报价使用了当前可见的池。提交前仍会重新检查链状态。',
-    'module.unableToQuote': '无法为 Cauldron 兑换生成报价',
+    'module.unableToQuote': '无法为 DEX 兑换生成报价',
     'module.refreshQuote': '兑换前请刷新报价。',
     'module.quoteExpiredChanged':
-      'Cauldron 报价已过期，因为审核过的池在链上发生了变化。请获取新报价。',
+      'DEX 报价已过期，因为审核过的池在链上发生了变化。请获取新报价。',
     'module.quoteExpiredState':
-      'Cauldron 报价与最新确认的池状态不一致，已过期。请刷新报价后重试。',
-    'module.routeRefreshFailed': 'Cauldron 无法在此方向使用可执行池刷新路线。',
+      'DEX 报价与最新确认的池状态不一致，已过期。请刷新报价后重试。',
+    'module.routeRefreshFailed': 'DEX 无法在此方向使用可执行池刷新路线。',
     'module.slippageLimit': '刷新后的报价低于你的滑点限制。',
     'module.freshQuoteReview': '审核兑换前请获取新报价。',
     'module.payReceive': '支付 {payUnit}，接收 {receiveUnit}',
@@ -1636,8 +1691,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       '兑换等待显示：{txid}。请保存交易 ID，在历史记录出现前不要再次发送。',
     'module.swapBroadcastedMessage': '兑换已广播：{txid}',
     'module.swapFailed': '兑换失败',
-    'module.cauldronSwapFailed': 'Cauldron 兑换失败',
-    'module.pickTokenCreate': '创建池前请先选择 Cauldron 代币。',
+    'module.cauldronSwapFailed': 'DEX 兑换失败',
+    'module.pickTokenCreate': '创建池前请先选择 DEX 代币。',
     'module.validPoolBch': '请输入有效的池 BCH 数量。',
     'module.validPoolToken': '请输入有效的池 {symbol} 数量。',
     'module.noWalletAddress': '没有可用于创建池的钱包地址。',
@@ -1649,19 +1704,19 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': '池提取已提交',
     'module.poolWithdrawalBroadcasted': '池提取已广播',
     'module.poolWithdrawalMessage': '池提取已提交：{txid}',
-    'module.unableWithdrawPool': '无法提取 Cauldron 池',
+    'module.unableWithdrawPool': '无法提取 DEX 池',
     'module.broadcastingPoolCreation': '正在广播创建池交易',
     'module.poolReviewMissingCategory': '池审核缺少代币类别。',
     'module.poolCreationSubmitted': '创建池已提交',
     'module.poolCreationBroadcasted': '创建池已广播',
     'module.poolSubmitted': '池已提交：{txid}',
     'module.poolBroadcastFailed': '池广播失败',
-    'module.unableSubmitPool': '无法提交 Cauldron 池交易',
+    'module.unableSubmitPool': '无法提交 DEX 池交易',
     'module.adjustedToRange': '已调整到范围内。',
   },
   'zh-TW': {
-    'module.errorLoadMarkets': '無法載入 Cauldron 市場',
-    'module.errorLoadPools': '無法載入 Cauldron 池',
+    'module.errorLoadMarkets': '無法載入 DEX 市場',
+    'module.errorLoadPools': '無法載入 DEX 池',
     'module.marketRatio':
       '市場比例：{bchAmount} BCH 對應 {tokenAmount} {symbol}。{adjustment}',
     'module.lpRefreshFailed': 'LP 更新失敗，正在顯示快取的池。',
@@ -1670,16 +1725,16 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolBchExceedsBalance':
       '池 BCH 數量超過扣除網路費緩衝後的可用 BCH 餘額。',
     'module.poolTokenExceedsBalance': '池 {symbol} 數量超過可用代幣餘額。',
-    'module.pickToken': '請先選擇 Cauldron 代幣。',
+    'module.pickToken': '請先選擇 DEX 代幣。',
     'module.validAmount': '請輸入大於零的有效數量。',
-    'module.noActivePools': '找不到此代幣的有效 Cauldron 池。',
+    'module.noActivePools': '找不到此代幣的有效 DEX 池。',
     'module.minimumRouteAmount':
       '此數量低於目前可路由市場的最小值。市場至少需要 {amount} 才能建立可執行路線。',
     'module.marketChanged':
-      '建立報價前，鏈上的可見 Cauldron 市場已變更。請重新整理後再試。',
-    'module.noQuoteAvailable': '目前沒有此數量的 Cauldron 報價。',
+      '建立報價前，鏈上的可見 DEX 市場已變更。請重新整理後再試。',
+    'module.noQuoteAvailable': '目前沒有此數量的 DEX 報價。',
     'module.noExecutableRoute':
-      'Cauldron 無法在此方向使用可執行池建立路線。請重新整理後再試。',
+      'DEX 無法在此方向使用可執行池建立路線。請重新整理後再試。',
     'module.noSettlementAddress': '沒有可用的錢包結算地址。',
     'module.routeComplex': '此路線使用 {count} 個池，比一般兌換更複雜。',
     'module.walletInputsWarning':
@@ -1699,13 +1754,13 @@ const statusMessages: AddonModuleLocaleMessages = {
       '目前 BCH 至 {symbol} 的流動性最多只能吸收約 {amount}。此報價產生的 BCH 超過市場目前路由回 {symbol} 的能力。',
     'module.cachedPoolsWarning':
       '鏈上確認受到速率限制，因此此報價使用了目前可見的池。提交前仍會重新檢查鏈上狀態。',
-    'module.unableToQuote': '無法為 Cauldron 兌換產生報價',
+    'module.unableToQuote': '無法為 DEX 兌換產生報價',
     'module.refreshQuote': '兌換前請重新整理報價。',
     'module.quoteExpiredChanged':
-      'Cauldron 報價已過期，因為已檢視的池在鏈上發生變更。請取得新報價。',
+      'DEX 報價已過期，因為已檢視的池在鏈上發生變更。請取得新報價。',
     'module.quoteExpiredState':
-      'Cauldron 報價與最新確認的池狀態不一致，已過期。請重新整理後再試。',
-    'module.routeRefreshFailed': 'Cauldron 無法在此方向使用可執行池更新路線。',
+      'DEX 報價與最新確認的池狀態不一致，已過期。請重新整理後再試。',
+    'module.routeRefreshFailed': 'DEX 無法在此方向使用可執行池更新路線。',
     'module.slippageLimit': '更新後的報價低於你的滑點限制。',
     'module.freshQuoteReview': '檢視此兌換前請取得新報價。',
     'module.payReceive': '支付 {payUnit}，接收 {receiveUnit}',
@@ -1717,8 +1772,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       '兌換等待顯示：{txid}。請保留交易 ID，在歷史記錄出現前不要再次傳送。',
     'module.swapBroadcastedMessage': '兌換已廣播：{txid}',
     'module.swapFailed': '兌換失敗',
-    'module.cauldronSwapFailed': 'Cauldron 兌換失敗',
-    'module.pickTokenCreate': '建立池前請先選擇 Cauldron 代幣。',
+    'module.cauldronSwapFailed': 'DEX 兌換失敗',
+    'module.pickTokenCreate': '建立池前請先選擇 DEX 代幣。',
     'module.validPoolBch': '請輸入有效的池 BCH 數量。',
     'module.validPoolToken': '請輸入有效的池 {symbol} 數量。',
     'module.noWalletAddress': '沒有可用於建立池的錢包地址。',
@@ -1730,19 +1785,19 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': '池提取已提交',
     'module.poolWithdrawalBroadcasted': '池提取已廣播',
     'module.poolWithdrawalMessage': '池提取已提交：{txid}',
-    'module.unableWithdrawPool': '無法提取 Cauldron 池',
+    'module.unableWithdrawPool': '無法提取 DEX 池',
     'module.broadcastingPoolCreation': '正在廣播建立池交易',
     'module.poolReviewMissingCategory': '池檢視缺少代幣類別。',
     'module.poolCreationSubmitted': '建立池已提交',
     'module.poolCreationBroadcasted': '建立池已廣播',
     'module.poolSubmitted': '池已提交：{txid}',
     'module.poolBroadcastFailed': '池廣播失敗',
-    'module.unableSubmitPool': '無法提交 Cauldron 池交易',
+    'module.unableSubmitPool': '無法提交 DEX 池交易',
     'module.adjustedToRange': '已調整至範圍內。',
   },
   vi: {
-    'module.errorLoadMarkets': 'Không thể tải các thị trường Cauldron',
-    'module.errorLoadPools': 'Không thể tải các pool Cauldron',
+    'module.errorLoadMarkets': 'Không thể tải các thị trường DEX',
+    'module.errorLoadPools': 'Không thể tải các pool DEX',
     'module.marketRatio':
       'Tỷ lệ thị trường: {tokenAmount} {symbol} cho {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -1753,18 +1808,17 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Lượng BCH trong pool vượt quá số dư BCH có thể chi tiêu sau phần đệm phí mạng.',
     'module.poolTokenExceedsBalance':
       'Lượng {symbol} trong pool vượt quá số dư token khả dụng.',
-    'module.pickToken': 'Trước hết hãy chọn token Cauldron.',
+    'module.pickToken': 'Trước hết hãy chọn token DEX.',
     'module.validAmount': 'Nhập số lượng hợp lệ lớn hơn không.',
     'module.noActivePools':
-      'Không tìm thấy pool Cauldron đang hoạt động cho token này.',
+      'Không tìm thấy pool DEX đang hoạt động cho token này.',
     'module.minimumRouteAmount':
       'Số lượng đó thấp hơn quy mô thị trường tối thiểu có thể định tuyến. Thị trường cần ít nhất {amount} để tạo tuyến có thể thực thi.',
     'module.marketChanged':
-      'Thị trường Cauldron đang hiển thị đã thay đổi trên chuỗi trước khi tạo báo giá. Hãy làm mới và thử lại.',
-    'module.noQuoteAvailable':
-      'Hiện không có báo giá Cauldron cho số lượng đó.',
+      'Thị trường DEX đang hiển thị đã thay đổi trên chuỗi trước khi tạo báo giá. Hãy làm mới và thử lại.',
+    'module.noQuoteAvailable': 'Hiện không có báo giá DEX cho số lượng đó.',
     'module.noExecutableRoute':
-      'Cauldron không thể tạo tuyến bằng các pool có thể thực thi theo hướng này. Hãy làm mới và thử lại.',
+      'DEX không thể tạo tuyến bằng các pool có thể thực thi theo hướng này. Hãy làm mới và thử lại.',
     'module.noSettlementAddress':
       'Không có địa chỉ thanh toán của ví khả dụng.',
     'module.routeComplex':
@@ -1787,14 +1841,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Thanh khoản BCH sang {symbol} hiện chỉ hấp thụ được khoảng {amount}. BCH từ báo giá này vượt quá khả năng định tuyến về {symbol} hiện tại.',
     'module.cachedPoolsWarning':
       'Xác nhận chuỗi bị giới hạn tốc độ nên báo giá dùng tập pool đã hiển thị. Khi gửi, trạng thái chuỗi vẫn được kiểm tra lại.',
-    'module.unableToQuote': 'Không thể báo giá giao dịch Cauldron',
+    'module.unableToQuote': 'Không thể báo giá giao dịch DEX',
     'module.refreshQuote': 'Hãy làm mới báo giá trước khi hoán đổi.',
     'module.quoteExpiredChanged':
-      'Báo giá Cauldron đã hết hạn vì một hoặc nhiều pool đã xem thay đổi trên chuỗi. Hãy lấy báo giá mới.',
+      'Báo giá DEX đã hết hạn vì một hoặc nhiều pool đã xem thay đổi trên chuỗi. Hãy lấy báo giá mới.',
     'module.quoteExpiredState':
-      'Báo giá Cauldron đã hết hạn so với trạng thái pool mới nhất đã xác nhận. Hãy làm mới và thử lại.',
+      'Báo giá DEX đã hết hạn so với trạng thái pool mới nhất đã xác nhận. Hãy làm mới và thử lại.',
     'module.routeRefreshFailed':
-      'Cauldron không thể làm mới tuyến bằng các pool có thể thực thi theo hướng này.',
+      'DEX không thể làm mới tuyến bằng các pool có thể thực thi theo hướng này.',
     'module.slippageLimit':
       'Báo giá sau khi làm mới thấp hơn giới hạn trượt giá của bạn.',
     'module.freshQuoteReview':
@@ -1809,8 +1863,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Hoán đổi đang chờ hiển thị: {txid}. Hãy giữ mã giao dịch và không gửi lại cho đến khi thấy trong lịch sử.',
     'module.swapBroadcastedMessage': 'Đã phát hoán đổi: {txid}',
     'module.swapFailed': 'Hoán đổi thất bại',
-    'module.cauldronSwapFailed': 'Hoán đổi Cauldron thất bại',
-    'module.pickTokenCreate': 'Hãy chọn token Cauldron trước khi tạo pool.',
+    'module.cauldronSwapFailed': 'Hoán đổi DEX thất bại',
+    'module.pickTokenCreate': 'Hãy chọn token DEX trước khi tạo pool.',
     'module.validPoolBch': 'Nhập lượng BCH hợp lệ cho pool.',
     'module.validPoolToken': 'Nhập lượng {symbol} hợp lệ cho pool.',
     'module.noWalletAddress': 'Không có địa chỉ ví để tạo pool.',
@@ -1822,7 +1876,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Đã gửi giao dịch rút khỏi pool',
     'module.poolWithdrawalBroadcasted': 'Đã phát giao dịch rút khỏi pool',
     'module.poolWithdrawalMessage': 'Đã gửi giao dịch rút khỏi pool: {txid}',
-    'module.unableWithdrawPool': 'Không thể rút khỏi pool Cauldron',
+    'module.unableWithdrawPool': 'Không thể rút khỏi pool DEX',
     'module.broadcastingPoolCreation': 'Đang phát giao dịch tạo pool',
     'module.poolReviewMissingCategory':
       'Bản xem lại pool thiếu danh mục token.',
@@ -1830,12 +1884,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolCreationBroadcasted': 'Đã phát giao dịch tạo pool',
     'module.poolSubmitted': 'Đã gửi pool: {txid}',
     'module.poolBroadcastFailed': 'Phát pool thất bại',
-    'module.unableSubmitPool': 'Không thể gửi giao dịch pool Cauldron',
+    'module.unableSubmitPool': 'Không thể gửi giao dịch pool DEX',
     'module.adjustedToRange': 'Đã điều chỉnh trong phạm vi.',
   },
   ar: {
-    'module.errorLoadMarkets': 'تعذر تحميل أسواق Cauldron',
-    'module.errorLoadPools': 'تعذر تحميل مجمعات Cauldron',
+    'module.errorLoadMarkets': 'تعذر تحميل أسواق DEX',
+    'module.errorLoadPools': 'تعذر تحميل مجمعات DEX',
     'module.marketRatio':
       'نسبة السوق: ‏{tokenAmount}‏ {symbol} مقابل ‏{bchAmount}‏ BCH.‏{adjustment}',
     'module.lpRefreshFailed': 'تعذر تحديث LP. يتم عرض المجمعات المخزنة مؤقتًا.',
@@ -1845,17 +1899,16 @@ const statusMessages: AddonModuleLocaleMessages = {
       'تتجاوز كمية BCH في المجمع رصيد BCH القابل للإنفاق بعد احتياطي رسوم الشبكة.',
     'module.poolTokenExceedsBalance':
       'تتجاوز كمية {symbol} في المجمع رصيد الرموز المتاح.',
-    'module.pickToken': 'اختر رمز Cauldron أولًا.',
+    'module.pickToken': 'اختر رمز DEX أولًا.',
     'module.validAmount': 'أدخل كمية صالحة أكبر من صفر.',
-    'module.noActivePools':
-      'لم يتم العثور على مجمعات Cauldron نشطة لهذا الرمز.',
+    'module.noActivePools': 'لم يتم العثور على مجمعات DEX نشطة لهذا الرمز.',
     'module.minimumRouteAmount':
       'هذه الكمية أقل من الحد الأدنى الحالي للسوق القابل للتوجيه. يحتاج السوق إلى {amount} على الأقل لإنشاء مسار قابل للتنفيذ.',
     'module.marketChanged':
-      'تغيّر سوق Cauldron الظاهر على السلسلة قبل إنشاء هذا العرض. حدّث وحاول مرة أخرى.',
-    'module.noQuoteAvailable': 'لا يتوفر حاليًا عرض Cauldron لهذه الكمية.',
+      'تغيّر سوق DEX الظاهر على السلسلة قبل إنشاء هذا العرض. حدّث وحاول مرة أخرى.',
+    'module.noQuoteAvailable': 'لا يتوفر حاليًا عرض DEX لهذه الكمية.',
     'module.noExecutableRoute':
-      'تعذر على Cauldron إنشاء مسار باستخدام مجمعات قابلة للتنفيذ في هذا الاتجاه. حدّث وحاول مرة أخرى.',
+      'تعذر على DEX إنشاء مسار باستخدام مجمعات قابلة للتنفيذ في هذا الاتجاه. حدّث وحاول مرة أخرى.',
     'module.noSettlementAddress': 'لا يتوفر عنوان تسوية للمحفظة.',
     'module.routeComplex':
       'يستخدم هذا المسار {count} من المجمعات، وهو أكثر تعقيدًا من المبادلة المعتادة.',
@@ -1877,14 +1930,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'لا تستطيع سيولة BCH إلى {symbol} الحالية استيعاب أكثر من نحو {amount}. تتجاوز BCH الناتجة قدرة السوق الحالية على التوجيه إلى {symbol}.',
     'module.cachedPoolsWarning':
       'تم تقييد تأكيد السلسلة، لذلك استخدم هذا العرض مجموعة المجمعات الظاهرة بالفعل. سيُعاد فحص حالة السلسلة قبل البث.',
-    'module.unableToQuote': 'تعذر إنشاء عرض لمبادلة Cauldron',
+    'module.unableToQuote': 'تعذر إنشاء عرض لمبادلة DEX',
     'module.refreshQuote': 'حدّث العرض قبل المبادلة.',
     'module.quoteExpiredChanged':
-      'انتهت صلاحية عرض Cauldron لأن مجمعًا أو أكثر من المجمعات التي تمت مراجعتها تغيّر على السلسلة. احصل على عرض جديد.',
+      'انتهت صلاحية عرض DEX لأن مجمعًا أو أكثر من المجمعات التي تمت مراجعتها تغيّر على السلسلة. احصل على عرض جديد.',
     'module.quoteExpiredState':
-      'انتهت صلاحية عرض Cauldron مقارنة بأحدث حالة مؤكدة للمجمع. حدّث العرض وحاول مرة أخرى.',
+      'انتهت صلاحية عرض DEX مقارنة بأحدث حالة مؤكدة للمجمع. حدّث العرض وحاول مرة أخرى.',
     'module.routeRefreshFailed':
-      'تعذر على Cauldron تحديث هذا المسار باستخدام مجمعات قابلة للتنفيذ في هذا الاتجاه.',
+      'تعذر على DEX تحديث هذا المسار باستخدام مجمعات قابلة للتنفيذ في هذا الاتجاه.',
     'module.slippageLimit': 'انخفض العرض المحدّث عن حد الانزلاق الذي حددته.',
     'module.freshQuoteReview': 'احصل على عرض جديد قبل مراجعة هذه المبادلة.',
     'module.payReceive': 'ادفع {payUnit} واستلم {receiveUnit}',
@@ -1897,8 +1950,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'المبادلة بانتظار الظهور: {txid}. احتفظ بالمعرّف ولا ترسلها مجددًا حتى تظهر في السجل.',
     'module.swapBroadcastedMessage': 'تم بث المبادلة: {txid}',
     'module.swapFailed': 'فشلت المبادلة',
-    'module.cauldronSwapFailed': 'فشلت مبادلة Cauldron',
-    'module.pickTokenCreate': 'اختر رمز Cauldron قبل إنشاء مجمع.',
+    'module.cauldronSwapFailed': 'فشلت مبادلة DEX',
+    'module.pickTokenCreate': 'اختر رمز DEX قبل إنشاء مجمع.',
     'module.validPoolBch': 'أدخل كمية BCH صالحة للمجمع.',
     'module.validPoolToken': 'أدخل كمية {symbol} صالحة للمجمع.',
     'module.noWalletAddress': 'لا يتوفر عنوان محفظة لإنشاء المجمع.',
@@ -1910,19 +1963,19 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'تم إرسال سحب المجمع',
     'module.poolWithdrawalBroadcasted': 'تم بث سحب المجمع',
     'module.poolWithdrawalMessage': 'تم إرسال سحب المجمع: {txid}',
-    'module.unableWithdrawPool': 'تعذر سحب مجمع Cauldron',
+    'module.unableWithdrawPool': 'تعذر سحب مجمع DEX',
     'module.broadcastingPoolCreation': 'جارٍ بث إنشاء المجمع',
     'module.poolReviewMissingCategory': 'تنقص مراجعة المجمع فئة الرمز.',
     'module.poolCreationSubmitted': 'تم إرسال إنشاء المجمع',
     'module.poolCreationBroadcasted': 'تم بث إنشاء المجمع',
     'module.poolSubmitted': 'تم إرسال المجمع: {txid}',
     'module.poolBroadcastFailed': 'فشل بث المجمع',
-    'module.unableSubmitPool': 'تعذر إرسال معاملة مجمع Cauldron',
+    'module.unableSubmitPool': 'تعذر إرسال معاملة مجمع DEX',
     'module.adjustedToRange': 'تم الضبط ضمن النطاق.',
   },
   fr: {
-    'module.errorLoadMarkets': 'Impossible de charger les marchés Cauldron',
-    'module.errorLoadPools': 'Impossible de charger les pools Cauldron',
+    'module.errorLoadMarkets': 'Impossible de charger les marchés DEX',
+    'module.errorLoadPools': 'Impossible de charger les pools DEX',
     'module.marketRatio':
       'Ratio du marché : {tokenAmount} {symbol} pour {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -1933,17 +1986,17 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Le montant de BCH du pool dépasse votre solde de BCH disponible après la réserve de frais réseau.',
     'module.poolTokenExceedsBalance':
       'Le montant de {symbol} du pool dépasse votre solde de tokens disponible.',
-    'module.pickToken': 'Sélectionnez d’abord un token Cauldron.',
+    'module.pickToken': 'Sélectionnez d’abord un token DEX.',
     'module.validAmount': 'Saisissez un montant valide supérieur à zéro.',
-    'module.noActivePools': 'Aucun pool Cauldron actif trouvé pour ce token.',
+    'module.noActivePools': 'Aucun pool DEX actif trouvé pour ce token.',
     'module.minimumRouteAmount':
       'Ce montant est inférieur au minimum routable actuel. Le marché nécessite au moins {amount} pour créer une route exécutable.',
     'module.marketChanged':
-      'Le marché Cauldron visible a changé sur la chaîne avant la création du devis. Actualisez et réessayez.',
+      'Le marché DEX visible a changé sur la chaîne avant la création du devis. Actualisez et réessayez.',
     'module.noQuoteAvailable':
-      'Aucun devis Cauldron n’est actuellement disponible pour ce montant.',
+      'Aucun devis DEX n’est actuellement disponible pour ce montant.',
     'module.noExecutableRoute':
-      'Cauldron n’a pas pu créer de route avec des pools exécutables dans ce sens. Actualisez et réessayez.',
+      'DEX n’a pas pu créer de route avec des pools exécutables dans ce sens. Actualisez et réessayez.',
     'module.noSettlementAddress':
       'Aucune adresse de règlement du portefeuille n’est disponible.',
     'module.routeComplex':
@@ -1966,15 +2019,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'La liquidité actuelle de BCH vers {symbol} ne peut absorber qu’environ {amount}. Le BCH de ce devis dépasse la capacité de routage actuelle vers {symbol}.',
     'module.cachedPoolsWarning':
       'La confirmation de la chaîne a été limitée, ce devis utilise donc les pools déjà visibles. L’état de la chaîne sera revérifié avant la diffusion.',
-    'module.unableToQuote':
-      'Impossible d’obtenir le devis de l’échange Cauldron',
+    'module.unableToQuote': 'Impossible d’obtenir le devis de l’échange DEX',
     'module.refreshQuote': 'Actualisez le devis avant d’échanger.',
     'module.quoteExpiredChanged':
-      'Le devis Cauldron a expiré car un ou plusieurs pools vérifiés ont changé sur la chaîne. Obtenez un nouveau devis.',
+      'Le devis DEX a expiré car un ou plusieurs pools vérifiés ont changé sur la chaîne. Obtenez un nouveau devis.',
     'module.quoteExpiredState':
-      'Le devis Cauldron a expiré par rapport au dernier état confirmé du pool. Actualisez et réessayez.',
+      'Le devis DEX a expiré par rapport au dernier état confirmé du pool. Actualisez et réessayez.',
     'module.routeRefreshFailed':
-      'Cauldron n’a pas pu actualiser cette route avec des pools exécutables dans ce sens.',
+      'DEX n’a pas pu actualiser cette route avec des pools exécutables dans ce sens.',
     'module.slippageLimit':
       'Le devis actualisé est inférieur à votre limite de slippage.',
     'module.freshQuoteReview':
@@ -1989,9 +2041,9 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Échange en attente de visibilité : {txid}. Conservez l’identifiant et ne le renvoyez pas avant son apparition dans l’historique.',
     'module.swapBroadcastedMessage': 'Échange diffusé : {txid}',
     'module.swapFailed': 'Échec de l’échange',
-    'module.cauldronSwapFailed': 'Échec de l’échange Cauldron',
+    'module.cauldronSwapFailed': 'Échec de l’échange DEX',
     'module.pickTokenCreate':
-      'Sélectionnez un token Cauldron avant de créer un pool.',
+      'Sélectionnez un token DEX avant de créer un pool.',
     'module.validPoolBch': 'Saisissez un montant de BCH valide pour le pool.',
     'module.validPoolToken':
       'Saisissez un montant de {symbol} valide pour le pool.',
@@ -2005,7 +2057,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Retrait du pool envoyé',
     'module.poolWithdrawalBroadcasted': 'Retrait du pool diffusé',
     'module.poolWithdrawalMessage': 'Retrait du pool envoyé : {txid}',
-    'module.unableWithdrawPool': 'Impossible de retirer le pool Cauldron',
+    'module.unableWithdrawPool': 'Impossible de retirer le pool DEX',
     'module.broadcastingPoolCreation': 'Diffusion de la création du pool',
     'module.poolReviewMissingCategory':
       'La vérification du pool ne contient pas de catégorie de token.',
@@ -2014,12 +2066,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolSubmitted': 'Pool envoyé : {txid}',
     'module.poolBroadcastFailed': 'Échec de la diffusion du pool',
     'module.unableSubmitPool':
-      'Impossible d’envoyer la transaction du pool Cauldron',
+      'Impossible d’envoyer la transaction du pool DEX',
     'module.adjustedToRange': 'Ajusté à la plage.',
   },
   ko: {
-    'module.errorLoadMarkets': 'Cauldron 시장을 불러오지 못했습니다',
-    'module.errorLoadPools': 'Cauldron 풀을 불러오지 못했습니다',
+    'module.errorLoadMarkets': 'DEX 시장을 불러오지 못했습니다',
+    'module.errorLoadPools': 'DEX 풀을 불러오지 못했습니다',
     'module.marketRatio':
       '시장 비율: {bchAmount} BCH당 {tokenAmount} {symbol}.{adjustment}',
     'module.lpRefreshFailed':
@@ -2030,17 +2082,17 @@ const statusMessages: AddonModuleLocaleMessages = {
       '풀 BCH 수량이 네트워크 수수료 여유분을 제외한 사용 가능 BCH 잔액을 초과합니다.',
     'module.poolTokenExceedsBalance':
       '풀 {symbol} 수량이 사용 가능한 토큰 잔액을 초과합니다.',
-    'module.pickToken': '먼저 Cauldron 토큰을 선택하세요.',
+    'module.pickToken': '먼저 DEX 토큰을 선택하세요.',
     'module.validAmount': '0보다 큰 유효한 수량을 입력하세요.',
-    'module.noActivePools': '이 토큰의 활성 Cauldron 풀을 찾지 못했습니다.',
+    'module.noActivePools': '이 토큰의 활성 DEX 풀을 찾지 못했습니다.',
     'module.minimumRouteAmount':
       '입력한 수량이 현재 라우팅 가능한 시장의 최소값보다 작습니다. 실행 가능한 경로를 만들려면 최소 {amount}이 필요합니다.',
     'module.marketChanged':
-      '견적을 만들기 전에 체인의 표시된 Cauldron 시장이 변경되었습니다. 새로 고친 후 다시 시도하세요.',
+      '견적을 만들기 전에 체인의 표시된 DEX 시장이 변경되었습니다. 새로 고친 후 다시 시도하세요.',
     'module.noQuoteAvailable':
-      '현재 해당 수량의 Cauldron 견적을 사용할 수 없습니다.',
+      '현재 해당 수량의 DEX 견적을 사용할 수 없습니다.',
     'module.noExecutableRoute':
-      'Cauldron이 이 방향에서 실행 가능한 풀로 경로를 만들지 못했습니다. 새로 고친 후 다시 시도하세요.',
+      'DEX이 이 방향에서 실행 가능한 풀로 경로를 만들지 못했습니다. 새로 고친 후 다시 시도하세요.',
     'module.noSettlementAddress': '사용 가능한 지갑 정산 주소가 없습니다.',
     'module.routeComplex':
       '이 경로는 {count}개의 풀을 사용하며 일반적인 교환보다 복잡합니다.',
@@ -2062,14 +2114,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       '현재 BCH에서 {symbol}(으)로의 유동성은 약 {amount}만 흡수할 수 있습니다. 이 견적의 BCH가 현재 {symbol}(으)로 라우팅할 수 있는 능력을 초과합니다.',
     'module.cachedPoolsWarning':
       '체인 확인이 속도 제한되어 이미 표시된 풀 집합으로 견적을 만들었습니다. 제출 전 체인 상태를 다시 확인합니다.',
-    'module.unableToQuote': 'Cauldron 교환 견적을 만들지 못했습니다',
+    'module.unableToQuote': 'DEX 교환 견적을 만들지 못했습니다',
     'module.refreshQuote': '교환하기 전에 견적을 새로 고치세요.',
     'module.quoteExpiredChanged':
-      '검토한 풀 중 하나 이상이 체인에서 변경되어 Cauldron 견적이 만료되었습니다. 새 견적을 받으세요.',
+      '검토한 풀 중 하나 이상이 체인에서 변경되어 DEX 견적이 만료되었습니다. 새 견적을 받으세요.',
     'module.quoteExpiredState':
-      '최신 확인된 풀 상태와 달라 Cauldron 견적이 만료되었습니다. 새로 고친 후 다시 시도하세요.',
+      '최신 확인된 풀 상태와 달라 DEX 견적이 만료되었습니다. 새로 고친 후 다시 시도하세요.',
     'module.routeRefreshFailed':
-      'Cauldron이 이 방향에서 실행 가능한 풀로 경로를 새로 고치지 못했습니다.',
+      'DEX이 이 방향에서 실행 가능한 풀로 경로를 새로 고치지 못했습니다.',
     'module.slippageLimit':
       '새로 고친 견적이 설정한 슬리피지 한도보다 낮습니다.',
     'module.freshQuoteReview': '이 교환을 검토하기 전에 새 견적을 받으세요.',
@@ -2083,8 +2135,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       '교환 표시 대기 중: {txid}. 기록에 나타날 때까지 ID를 보관하고 다시 보내지 마세요.',
     'module.swapBroadcastedMessage': '교환 브로드캐스트 완료: {txid}',
     'module.swapFailed': '교환 실패',
-    'module.cauldronSwapFailed': 'Cauldron 교환 실패',
-    'module.pickTokenCreate': '풀을 만들기 전에 Cauldron 토큰을 선택하세요.',
+    'module.cauldronSwapFailed': 'DEX 교환 실패',
+    'module.pickTokenCreate': '풀을 만들기 전에 DEX 토큰을 선택하세요.',
     'module.validPoolBch': '풀에 사용할 유효한 BCH 수량을 입력하세요.',
     'module.validPoolToken': '풀에 사용할 유효한 {symbol} 수량을 입력하세요.',
     'module.noWalletAddress': '풀을 만들 수 있는 지갑 주소가 없습니다.',
@@ -2096,19 +2148,19 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': '풀 인출을 제출했습니다',
     'module.poolWithdrawalBroadcasted': '풀 인출을 브로드캐스트했습니다',
     'module.poolWithdrawalMessage': '풀 인출 제출 완료: {txid}',
-    'module.unableWithdrawPool': 'Cauldron 풀을 인출하지 못했습니다',
+    'module.unableWithdrawPool': 'DEX 풀을 인출하지 못했습니다',
     'module.broadcastingPoolCreation': '풀 생성을 브로드캐스트하는 중',
     'module.poolReviewMissingCategory': '풀 검토에 토큰 카테고리가 없습니다.',
     'module.poolCreationSubmitted': '풀 생성을 제출했습니다',
     'module.poolCreationBroadcasted': '풀 생성을 브로드캐스트했습니다',
     'module.poolSubmitted': '풀 제출 완료: {txid}',
     'module.poolBroadcastFailed': '풀 브로드캐스트 실패',
-    'module.unableSubmitPool': 'Cauldron 풀 거래를 제출하지 못했습니다',
+    'module.unableSubmitPool': 'DEX 풀 거래를 제출하지 못했습니다',
     'module.adjustedToRange': '범위에 맞게 조정했습니다.',
   },
   ja: {
-    'module.errorLoadMarkets': 'Cauldronの市場を読み込めませんでした',
-    'module.errorLoadPools': 'Cauldronのプールを読み込めませんでした',
+    'module.errorLoadMarkets': 'DEXの市場を読み込めませんでした',
+    'module.errorLoadPools': 'DEXのプールを読み込めませんでした',
     'module.marketRatio':
       '市場比率：{bchAmount} BCH に対して {tokenAmount} {symbol}。{adjustment}',
     'module.lpRefreshFailed':
@@ -2119,18 +2171,16 @@ const statusMessages: AddonModuleLocaleMessages = {
       'プールのBCH数量が、ネットワーク手数料の余裕分を除いた使用可能なBCH残高を超えています。',
     'module.poolTokenExceedsBalance':
       'プールの{symbol}数量が使用可能なトークン残高を超えています。',
-    'module.pickToken': '先にCauldronトークンを選択してください。',
+    'module.pickToken': '先にDEXトークンを選択してください。',
     'module.validAmount': '0より大きい有効な数量を入力してください。',
-    'module.noActivePools':
-      'このトークンの有効なCauldronプールが見つかりません。',
+    'module.noActivePools': 'このトークンの有効なDEXプールが見つかりません。',
     'module.minimumRouteAmount':
       'その数量は現在ルーティング可能な市場の最小値を下回っています。実行可能なルートを作るには少なくとも{amount}が必要です。',
     'module.marketChanged':
-      '見積もりを作成する前に、チェーン上の表示中のCauldron市場が変わりました。更新してもう一度お試しください。',
-    'module.noQuoteAvailable':
-      '現在、その数量のCauldron見積もりは利用できません。',
+      '見積もりを作成する前に、チェーン上の表示中のDEX市場が変わりました。更新してもう一度お試しください。',
+    'module.noQuoteAvailable': '現在、その数量のDEX見積もりは利用できません。',
     'module.noExecutableRoute':
-      'この方向で実行可能なプールを使ったルートをCauldronが作成できませんでした。更新してもう一度お試しください。',
+      'この方向で実行可能なプールを使ったルートをDEXが作成できませんでした。更新してもう一度お試しください。',
     'module.noSettlementAddress':
       '利用可能なウォレット決済アドレスがありません。',
     'module.routeComplex':
@@ -2153,14 +2203,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       '現在、BCHから{symbol}への流動性が吸収できるのは約{amount}までです。この見積もりのBCHは{symbol}へ戻す現在のルート能力を超えます。',
     'module.cachedPoolsWarning':
       'チェーン確認がレート制限されたため、表示済みのプールを使って見積もりました。送信前にはチェーン状態を再確認します。',
-    'module.unableToQuote': 'Cauldron交換の見積もりを作成できませんでした',
+    'module.unableToQuote': 'DEX交換の見積もりを作成できませんでした',
     'module.refreshQuote': '交換前に見積もりを更新してください。',
     'module.quoteExpiredChanged':
-      '確認済みのプールがチェーン上で変更されたため、Cauldronの見積もりが期限切れになりました。新しい見積もりを取得してください。',
+      '確認済みのプールがチェーン上で変更されたため、DEXの見積もりが期限切れになりました。新しい見積もりを取得してください。',
     'module.quoteExpiredState':
-      '最新の確認済みプール状態と一致しないため、Cauldronの見積もりが期限切れになりました。更新してもう一度お試しください。',
+      '最新の確認済みプール状態と一致しないため、DEXの見積もりが期限切れになりました。更新してもう一度お試しください。',
     'module.routeRefreshFailed':
-      'この方向で実行可能なプールを使ってCauldronのルートを更新できませんでした。',
+      'この方向で実行可能なプールを使ってDEXのルートを更新できませんでした。',
     'module.slippageLimit':
       '更新後の見積もりが設定したスリッページ上限を下回りました。',
     'module.freshQuoteReview':
@@ -2175,9 +2225,9 @@ const statusMessages: AddonModuleLocaleMessages = {
       '交換の表示待ち：{txid}。履歴に表示されるまでIDを保管し、再送しないでください。',
     'module.swapBroadcastedMessage': '交換をブロードキャストしました：{txid}',
     'module.swapFailed': '交換に失敗しました',
-    'module.cauldronSwapFailed': 'Cauldron交換に失敗しました',
+    'module.cauldronSwapFailed': 'DEX交換に失敗しました',
     'module.pickTokenCreate':
-      'プールを作成する前にCauldronトークンを選択してください。',
+      'プールを作成する前にDEXトークンを選択してください。',
     'module.validPoolBch': 'プール用の有効なBCH数量を入力してください。',
     'module.validPoolToken': 'プール用の有効な{symbol}数量を入力してください。',
     'module.noWalletAddress':
@@ -2191,7 +2241,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalBroadcasted':
       'プールの引き出しをブロードキャストしました',
     'module.poolWithdrawalMessage': 'プールの引き出しを送信しました：{txid}',
-    'module.unableWithdrawPool': 'Cauldronプールを引き出せませんでした',
+    'module.unableWithdrawPool': 'DEXプールを引き出せませんでした',
     'module.broadcastingPoolCreation': 'プール作成をブロードキャスト中',
     'module.poolReviewMissingCategory':
       'プールの確認にトークンカテゴリがありません。',
@@ -2200,12 +2250,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolSubmitted': 'プールを送信しました：{txid}',
     'module.poolBroadcastFailed': 'プールのブロードキャストに失敗しました',
     'module.unableSubmitPool':
-      'Cauldronプールのトランザクションを送信できませんでした',
+      'DEXプールのトランザクションを送信できませんでした',
     'module.adjustedToRange': '範囲内に調整しました。',
   },
   ru: {
-    'module.errorLoadMarkets': 'Не удалось загрузить рынки Cauldron',
-    'module.errorLoadPools': 'Не удалось загрузить пулы Cauldron',
+    'module.errorLoadMarkets': 'Не удалось загрузить рынки DEX',
+    'module.errorLoadPools': 'Не удалось загрузить пулы DEX',
     'module.marketRatio':
       'Рыночное соотношение: {tokenAmount} {symbol} за {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -2216,18 +2266,16 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Количество BCH в пуле превышает доступный баланс BCH после резерва комиссии сети.',
     'module.poolTokenExceedsBalance':
       'Количество {symbol} в пуле превышает доступный баланс токенов.',
-    'module.pickToken': 'Сначала выберите токен Cauldron.',
+    'module.pickToken': 'Сначала выберите токен DEX.',
     'module.validAmount': 'Введите допустимое количество больше нуля.',
-    'module.noActivePools':
-      'Для этого токена не найдено активных пулов Cauldron.',
+    'module.noActivePools': 'Для этого токена не найдено активных пулов DEX.',
     'module.minimumRouteAmount':
       'Количество ниже текущего минимального размера маршрута. Для исполняемого маршрута рынку нужно не менее {amount}.',
     'module.marketChanged':
-      'Видимый рынок Cauldron изменился в блокчейне до создания этой котировки. Обновите и попробуйте снова.',
-    'module.noQuoteAvailable':
-      'Для этого количества сейчас нет котировки Cauldron.',
+      'Видимый рынок DEX изменился в блокчейне до создания этой котировки. Обновите и попробуйте снова.',
+    'module.noQuoteAvailable': 'Для этого количества сейчас нет котировки DEX.',
     'module.noExecutableRoute':
-      'Cauldron не смог создать маршрут с исполняемыми пулами в этом направлении. Обновите и попробуйте снова.',
+      'DEX не смог создать маршрут с исполняемыми пулами в этом направлении. Обновите и попробуйте снова.',
     'module.noSettlementAddress': 'Нет доступного расчётного адреса кошелька.',
     'module.routeComplex':
       'Этот маршрут использует {count} пулов и сложнее обычного обмена.',
@@ -2249,14 +2297,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Текущая ликвидность BCH к {symbol} может поглотить лишь около {amount}. BCH из этой котировки превышает текущую возможность маршрута к {symbol}.',
     'module.cachedPoolsWarning':
       'Подтверждение блокчейна ограничено, поэтому использован уже видимый набор пулов. Перед отправкой состояние блокчейна будет проверено снова.',
-    'module.unableToQuote': 'Не удалось получить котировку обмена Cauldron',
+    'module.unableToQuote': 'Не удалось получить котировку обмена DEX',
     'module.refreshQuote': 'Обновите котировку перед обменом.',
     'module.quoteExpiredChanged':
-      'Котировка Cauldron устарела: один или несколько проверенных пулов изменились в блокчейне. Получите новую котировку.',
+      'Котировка DEX устарела: один или несколько проверенных пулов изменились в блокчейне. Получите новую котировку.',
     'module.quoteExpiredState':
-      'Котировка Cauldron устарела относительно последнего подтверждённого состояния пула. Обновите и попробуйте снова.',
+      'Котировка DEX устарела относительно последнего подтверждённого состояния пула. Обновите и попробуйте снова.',
     'module.routeRefreshFailed':
-      'Cauldron не смог обновить маршрут с исполняемыми пулами в этом направлении.',
+      'DEX не смог обновить маршрут с исполняемыми пулами в этом направлении.',
     'module.slippageLimit':
       'Обновлённая котировка ниже установленного ограничения проскальзывания.',
     'module.freshQuoteReview':
@@ -2271,8 +2319,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Обмен ожидает отображения: {txid}. Сохраните ID и не отправляйте его снова до появления в истории.',
     'module.swapBroadcastedMessage': 'Обмен транслирован: {txid}',
     'module.swapFailed': 'Обмен не выполнен',
-    'module.cauldronSwapFailed': 'Обмен Cauldron не выполнен',
-    'module.pickTokenCreate': 'Выберите токен Cauldron перед созданием пула.',
+    'module.cauldronSwapFailed': 'Обмен DEX не выполнен',
+    'module.pickTokenCreate': 'Выберите токен DEX перед созданием пула.',
     'module.validPoolBch': 'Введите допустимое количество BCH для пула.',
     'module.validPoolToken': 'Введите допустимое количество {symbol} для пула.',
     'module.noWalletAddress': 'Нет адреса кошелька для создания пула.',
@@ -2284,7 +2332,7 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'Вывод из пула отправлен',
     'module.poolWithdrawalBroadcasted': 'Вывод из пула транслирован',
     'module.poolWithdrawalMessage': 'Вывод из пула отправлен: {txid}',
-    'module.unableWithdrawPool': 'Не удалось вывести средства из пула Cauldron',
+    'module.unableWithdrawPool': 'Не удалось вывести средства из пула DEX',
     'module.broadcastingPoolCreation': 'Трансляция создания пула',
     'module.poolReviewMissingCategory':
       'В проверке пула отсутствует категория токена.',
@@ -2292,12 +2340,12 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolCreationBroadcasted': 'Создание пула транслировано',
     'module.poolSubmitted': 'Пул отправлен: {txid}',
     'module.poolBroadcastFailed': 'Не удалось транслировать пул',
-    'module.unableSubmitPool': 'Не удалось отправить транзакцию пула Cauldron',
+    'module.unableSubmitPool': 'Не удалось отправить транзакцию пула DEX',
     'module.adjustedToRange': 'Скорректировано до диапазона.',
   },
   'ha-NG': {
-    'module.errorLoadMarkets': 'An kasa loda kasuwannin Cauldron',
-    'module.errorLoadPools': 'An kasa loda wuraren Cauldron',
+    'module.errorLoadMarkets': 'An kasa loda kasuwannin DEX',
+    'module.errorLoadPools': 'An kasa loda wuraren DEX',
     'module.marketRatio':
       'Rabon kasuwa: {tokenAmount} {symbol} ga {bchAmount} BCH.{adjustment}',
     'module.lpRefreshFailed':
@@ -2308,18 +2356,18 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Adadin BCH na wurin ya wuce BCH da za ka iya kashewa bayan ajiyar kuɗin hanyar sadarwa.',
     'module.poolTokenExceedsBalance':
       'Adadin {symbol} na wurin ya wuce token da ke cikin ma’aunin ka.',
-    'module.pickToken': 'Da farko zaɓi token na Cauldron.',
+    'module.pickToken': 'Da farko zaɓi token na DEX.',
     'module.validAmount': 'Shigar da adadi mai inganci wanda ya fi sifili.',
     'module.noActivePools':
-      'Ba a sami wuraren Cauldron masu aiki na wannan token ba.',
+      'Ba a sami wuraren DEX masu aiki na wannan token ba.',
     'module.minimumRouteAmount':
       'Adadin ya kasa ƙaramin girman kasuwar da za a iya bi yanzu. Kasuwar na buƙatar aƙalla {amount} don gina hanyar da za a aiwatar.',
     'module.marketChanged':
-      'Kasuwar Cauldron da ake gani ta canza a kan sarka kafin a gina wannan ƙididdiga. Sabunta sannan a sake gwadawa.',
+      'Kasuwar DEX da ake gani ta canza a kan sarka kafin a gina wannan ƙididdiga. Sabunta sannan a sake gwadawa.',
     'module.noQuoteAvailable':
-      'Babu ƙididdigar Cauldron da ke samuwa yanzu don wannan adadi.',
+      'Babu ƙididdigar DEX da ke samuwa yanzu don wannan adadi.',
     'module.noExecutableRoute':
-      'Cauldron bai iya gina hanya da wuraren da za a aiwatar ba a wannan hanya. Sabunta sannan a sake gwadawa.',
+      'DEX bai iya gina hanya da wuraren da za a aiwatar ba a wannan hanya. Sabunta sannan a sake gwadawa.',
     'module.noSettlementAddress':
       'Babu adireshin daidaita wallet da ke samuwa.',
     'module.routeComplex':
@@ -2342,14 +2390,14 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Liquidity daga BCH zuwa {symbol} na iya ɗaukar kusan {amount} kawai. BCH na wannan ƙididdiga ya wuce ikon hanyar kasuwa zuwa {symbol} yanzu.',
     'module.cachedPoolsWarning':
       'An takaita tabbatar da sarka, saboda haka ƙididdigar ta yi amfani da wuraren da ake gani. Za a sake duba yanayin sarka kafin aikawa.',
-    'module.unableToQuote': 'An kasa samun ƙididdigar musayar Cauldron',
+    'module.unableToQuote': 'An kasa samun ƙididdigar musayar DEX',
     'module.refreshQuote': 'Sabunta ƙididdigar kafin musayar.',
     'module.quoteExpiredChanged':
-      'Ƙididdigar Cauldron ta ƙare saboda wurare ɗaya ko fiye da aka duba sun canza a kan sarka. Sami sabuwar ƙididdiga.',
+      'Ƙididdigar DEX ta ƙare saboda wurare ɗaya ko fiye da aka duba sun canza a kan sarka. Sami sabuwar ƙididdiga.',
     'module.quoteExpiredState':
-      'Ƙididdigar Cauldron ta ƙare saboda ba ta dace da sabon yanayin wurin da aka tabbatar ba. Sabunta sannan a sake gwadawa.',
+      'Ƙididdigar DEX ta ƙare saboda ba ta dace da sabon yanayin wurin da aka tabbatar ba. Sabunta sannan a sake gwadawa.',
     'module.routeRefreshFailed':
-      'Cauldron bai iya sabunta wannan hanya da wuraren da za a aiwatar ba a wannan hanya.',
+      'DEX bai iya sabunta wannan hanya da wuraren da za a aiwatar ba a wannan hanya.',
     'module.slippageLimit': 'Sabuwar ƙididdiga ta kasa iyakar slippage ɗinka.',
     'module.freshQuoteReview':
       'Sami sabuwar ƙididdiga kafin duba wannan musayar.',
@@ -2363,8 +2411,8 @@ const statusMessages: AddonModuleLocaleMessages = {
       'Musayar na jiran bayyana: {txid}. Riƙe ID ɗin, kada ka sake aikawa har sai ya bayyana a tarihi.',
     'module.swapBroadcastedMessage': 'An watsa musayar: {txid}',
     'module.swapFailed': 'Musayar ta gaza',
-    'module.cauldronSwapFailed': 'Musayar Cauldron ta gaza',
-    'module.pickTokenCreate': 'Zaɓi token na Cauldron kafin ƙirƙirar wuri.',
+    'module.cauldronSwapFailed': 'Musayar DEX ta gaza',
+    'module.pickTokenCreate': 'Zaɓi token na DEX kafin ƙirƙirar wuri.',
     'module.validPoolBch': 'Shigar da ingantaccen adadin BCH na wurin.',
     'module.validPoolToken': 'Shigar da ingantaccen adadin {symbol} na wurin.',
     'module.noWalletAddress': 'Babu adireshin wallet don ƙirƙirar wuri.',
@@ -2376,14 +2424,14 @@ const statusMessages: AddonModuleLocaleMessages = {
     'module.poolWithdrawalSubmitted': 'An aika cirewa daga wuri',
     'module.poolWithdrawalBroadcasted': 'An watsa cirewa daga wuri',
     'module.poolWithdrawalMessage': 'An aika cirewa daga wuri: {txid}',
-    'module.unableWithdrawPool': 'An kasa cirewa daga wurin Cauldron',
+    'module.unableWithdrawPool': 'An kasa cirewa daga wurin DEX',
     'module.broadcastingPoolCreation': 'Ana watsa ƙirƙirar wuri',
     'module.poolReviewMissingCategory': 'Bita na wurin ba ta da rukunin token.',
     'module.poolCreationSubmitted': 'An aika ƙirƙirar wuri',
     'module.poolCreationBroadcasted': 'An watsa ƙirƙirar wuri',
     'module.poolSubmitted': 'An aika wuri: {txid}',
     'module.poolBroadcastFailed': 'Watsa wurin ya gaza',
-    'module.unableSubmitPool': 'An kasa aika cinikin wurin Cauldron',
+    'module.unableSubmitPool': 'An kasa aika cinikin wurin DEX',
     'module.adjustedToRange': 'An daidaita zuwa iyaka.',
   },
 };
@@ -2477,66 +2525,63 @@ const liquidityLabelMessages: AddonModuleLocaleMessages = {
 
 const auxiliaryMessages: AddonModuleLocaleMessages = {
   en: {
-    'module.errorPreviewMarket': 'Unable to preview Cauldron market',
-    'module.unableCreatePool': 'Unable to create Cauldron pool',
+    'module.errorPreviewMarket': 'Unable to preview DEX market',
+    'module.unableCreatePool': 'Unable to create DEX pool',
     'module.unableBroadcastPool': 'Unable to broadcast pool',
   },
   es: {
-    'module.errorPreviewMarket':
-      'No se pudo previsualizar el mercado de Cauldron',
-    'module.unableCreatePool': 'No se pudo crear el pool de Cauldron',
+    'module.errorPreviewMarket': 'No se pudo previsualizar el mercado de DEX',
+    'module.unableCreatePool': 'No se pudo crear el pool de DEX',
     'module.unableBroadcastPool': 'No se pudo difundir el pool',
   },
   'pt-BR': {
-    'module.errorPreviewMarket':
-      'Não foi possível visualizar o mercado do Cauldron',
-    'module.unableCreatePool': 'Não foi possível criar o pool do Cauldron',
+    'module.errorPreviewMarket': 'Não foi possível visualizar o mercado do DEX',
+    'module.unableCreatePool': 'Não foi possível criar o pool do DEX',
     'module.unableBroadcastPool': 'Não foi possível transmitir o pool',
   },
   'zh-CN': {
-    'module.errorPreviewMarket': '无法预览 Cauldron 市场',
-    'module.unableCreatePool': '无法创建 Cauldron 池',
+    'module.errorPreviewMarket': '无法预览 DEX 市场',
+    'module.unableCreatePool': '无法创建 DEX 池',
     'module.unableBroadcastPool': '无法广播池交易',
   },
   'zh-TW': {
-    'module.errorPreviewMarket': '無法預覽 Cauldron 市場',
-    'module.unableCreatePool': '無法建立 Cauldron 池',
+    'module.errorPreviewMarket': '無法預覽 DEX 市場',
+    'module.unableCreatePool': '無法建立 DEX 池',
     'module.unableBroadcastPool': '無法廣播池交易',
   },
   vi: {
-    'module.errorPreviewMarket': 'Không thể xem trước thị trường Cauldron',
-    'module.unableCreatePool': 'Không thể tạo pool Cauldron',
+    'module.errorPreviewMarket': 'Không thể xem trước thị trường DEX',
+    'module.unableCreatePool': 'Không thể tạo pool DEX',
     'module.unableBroadcastPool': 'Không thể phát pool',
   },
   ar: {
-    'module.errorPreviewMarket': 'تعذر معاينة سوق Cauldron',
-    'module.unableCreatePool': 'تعذر إنشاء مجمع Cauldron',
+    'module.errorPreviewMarket': 'تعذر معاينة سوق DEX',
+    'module.unableCreatePool': 'تعذر إنشاء مجمع DEX',
     'module.unableBroadcastPool': 'تعذر بث المجمع',
   },
   fr: {
-    'module.errorPreviewMarket':
-      'Impossible de prévisualiser le marché Cauldron',
-    'module.unableCreatePool': 'Impossible de créer le pool Cauldron',
+    'module.errorPreviewMarket': 'Impossible de prévisualiser le marché DEX',
+    'module.unableCreatePool': 'Impossible de créer le pool DEX',
     'module.unableBroadcastPool': 'Impossible de diffuser le pool',
   },
   ko: {
-    'module.errorPreviewMarket': 'Cauldron 시장을 미리 보지 못했습니다',
-    'module.unableCreatePool': 'Cauldron 풀을 만들지 못했습니다',
+    'module.errorPreviewMarket': 'DEX 시장을 미리 보지 못했습니다',
+    'module.unableCreatePool': 'DEX 풀을 만들지 못했습니다',
     'module.unableBroadcastPool': '풀을 브로드캐스트하지 못했습니다',
   },
   ja: {
-    'module.errorPreviewMarket': 'Cauldron市場をプレビューできませんでした',
-    'module.unableCreatePool': 'Cauldronプールを作成できませんでした',
+    'module.errorPreviewMarket': 'DEX市場をプレビューできませんでした',
+    'module.unableCreatePool': 'DEXプールを作成できませんでした',
     'module.unableBroadcastPool': 'プールをブロードキャストできませんでした',
   },
   ru: {
-    'module.errorPreviewMarket': 'Не удалось просмотреть рынок Cauldron',
-    'module.unableCreatePool': 'Не удалось создать пул Cauldron',
+    'module.errorPreviewMarket': 'Не удалось просмотреть рынок DEX',
+    'module.unableCreatePool': 'Не удалось создать пул DEX',
     'module.unableBroadcastPool': 'Не удалось транслировать пул',
   },
   'ha-NG': {
-    'module.errorPreviewMarket': 'An kasa duba kasuwar Cauldron',
-    'module.unableCreatePool': 'An kasa ƙirƙirar wurin Cauldron',
+    'module.errorPreviewMarket': 'An kasa duba kasuwar DEX',
+    'module.unableCreatePool': 'An kasa ƙirƙirar wurin DEX',
     'module.unableBroadcastPool': 'An kasa watsa wurin',
   },
 };
@@ -2689,74 +2734,74 @@ const preflightMessages: AddonModuleLocaleMessages = {
   en: {
     'module.staleWalletInputs':
       '{operation} needs refreshed wallet inputs. One or more selected UTXOs are no longer spendable.',
-    'module.poolCreationOperation': 'Cauldron pool creation',
-    'module.poolWithdrawalOperation': 'Cauldron pool withdrawal',
+    'module.poolCreationOperation': 'DEX pool creation',
+    'module.poolWithdrawalOperation': 'DEX pool withdrawal',
   },
   es: {
     'module.staleWalletInputs':
       '{operation} necesita entradas de cartera actualizadas. Una o más UTXO seleccionadas ya no se pueden gastar.',
-    'module.poolCreationOperation': 'Creación de pool de Cauldron',
-    'module.poolWithdrawalOperation': 'Retiro de pool de Cauldron',
+    'module.poolCreationOperation': 'Creación de pool de DEX',
+    'module.poolWithdrawalOperation': 'Retiro de pool de DEX',
   },
   'pt-BR': {
     'module.staleWalletInputs':
       '{operation} precisa de entradas atualizadas da carteira. Uma ou mais UTXOs selecionadas não estão mais disponíveis para gasto.',
-    'module.poolCreationOperation': 'Criação de pool do Cauldron',
-    'module.poolWithdrawalOperation': 'Saque de pool do Cauldron',
+    'module.poolCreationOperation': 'Criação de pool do DEX',
+    'module.poolWithdrawalOperation': 'Saque de pool do DEX',
   },
   'zh-CN': {
     'module.staleWalletInputs':
       '{operation}需要刷新钱包输入。一个或多个所选 UTXO 已无法使用。',
-    'module.poolCreationOperation': '创建 Cauldron 池',
-    'module.poolWithdrawalOperation': '提取 Cauldron 池',
+    'module.poolCreationOperation': '创建 DEX 池',
+    'module.poolWithdrawalOperation': '提取 DEX 池',
   },
   'zh-TW': {
     'module.staleWalletInputs':
       '{operation}需要重新整理錢包輸入。一個或多個所選 UTXO 已無法使用。',
-    'module.poolCreationOperation': '建立 Cauldron 池',
-    'module.poolWithdrawalOperation': '提取 Cauldron 池',
+    'module.poolCreationOperation': '建立 DEX 池',
+    'module.poolWithdrawalOperation': '提取 DEX 池',
   },
   vi: {
     'module.staleWalletInputs':
       '{operation} cần làm mới đầu vào ví. Một hoặc nhiều UTXO đã chọn không còn có thể chi tiêu.',
-    'module.poolCreationOperation': 'Tạo pool Cauldron',
-    'module.poolWithdrawalOperation': 'Rút khỏi pool Cauldron',
+    'module.poolCreationOperation': 'Tạo pool DEX',
+    'module.poolWithdrawalOperation': 'Rút khỏi pool DEX',
   },
   ar: {
     'module.staleWalletInputs':
       'يحتاج {operation} إلى تحديث مدخلات المحفظة. لم يعد من الممكن إنفاق UTXO محدد واحد أو أكثر.',
-    'module.poolCreationOperation': 'إنشاء مجمع Cauldron',
-    'module.poolWithdrawalOperation': 'سحب من مجمع Cauldron',
+    'module.poolCreationOperation': 'إنشاء مجمع DEX',
+    'module.poolWithdrawalOperation': 'سحب من مجمع DEX',
   },
   fr: {
     'module.staleWalletInputs':
       '{operation} nécessite des entrées de portefeuille actualisées. Un ou plusieurs UTXO sélectionnés ne sont plus dépensables.',
-    'module.poolCreationOperation': 'Création du pool Cauldron',
-    'module.poolWithdrawalOperation': 'Retrait du pool Cauldron',
+    'module.poolCreationOperation': 'Création du pool DEX',
+    'module.poolWithdrawalOperation': 'Retrait du pool DEX',
   },
   ko: {
     'module.staleWalletInputs':
       '{operation}에 지갑 입력을 새로 고쳐야 합니다. 선택한 UTXO 중 하나 이상을 더 이상 사용할 수 없습니다.',
-    'module.poolCreationOperation': 'Cauldron 풀 생성',
-    'module.poolWithdrawalOperation': 'Cauldron 풀 인출',
+    'module.poolCreationOperation': 'DEX 풀 생성',
+    'module.poolWithdrawalOperation': 'DEX 풀 인출',
   },
   ja: {
     'module.staleWalletInputs':
       '{operation}にはウォレット入力の更新が必要です。選択したUTXOの1つ以上が使用できなくなっています。',
-    'module.poolCreationOperation': 'Cauldronプールの作成',
-    'module.poolWithdrawalOperation': 'Cauldronプールの引き出し',
+    'module.poolCreationOperation': 'DEXプールの作成',
+    'module.poolWithdrawalOperation': 'DEXプールの引き出し',
   },
   ru: {
     'module.staleWalletInputs':
       'Для операции «{operation}» нужны обновлённые входы кошелька. Один или несколько выбранных UTXO больше нельзя потратить.',
-    'module.poolCreationOperation': 'Создание пула Cauldron',
-    'module.poolWithdrawalOperation': 'Вывод из пула Cauldron',
+    'module.poolCreationOperation': 'Создание пула DEX',
+    'module.poolWithdrawalOperation': 'Вывод из пула DEX',
   },
   'ha-NG': {
     'module.staleWalletInputs':
       '{operation} na buƙatar sabunta abubuwan shigar wallet. Ba za a iya kashe UTXO ɗaya ko fiye da aka zaɓa ba.',
-    'module.poolCreationOperation': 'Ƙirƙirar wurin Cauldron',
-    'module.poolWithdrawalOperation': 'Cirewa daga wurin Cauldron',
+    'module.poolCreationOperation': 'Ƙirƙirar wurin DEX',
+    'module.poolWithdrawalOperation': 'Cirewa daga wurin DEX',
   },
 };
 

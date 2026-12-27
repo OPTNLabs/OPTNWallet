@@ -20,6 +20,7 @@ import MaskedValue from '../components/ui/MaskedValue';
 import InfoButton from '../components/ui/InfoButton';
 import { useWalletConfirm } from '../components/WalletConfirmDialog';
 import type { OutboundTransactionState } from '../services/OutboundTransactionTracker';
+import { outboundSourceLabel } from '../services/transaction/outboundSourceLabel';
 
 type Translate = (
   key: TranslationKey,
@@ -184,7 +185,7 @@ export default function Outbox() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="font-semibold wallet-text-strong">
-                      {record.sourceLabel || t('outbox.walletSend')}
+                      {outboundSourceLabel(record) || t('outbox.walletSend')}
                     </div>
                     <div className="text-xs wallet-muted mt-1">
                       {t('outbox.updated', {

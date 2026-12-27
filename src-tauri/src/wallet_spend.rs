@@ -213,6 +213,16 @@ async fn preflight_signed(
     })
 }
 
+fn submission_window(
+    expires_at_ms: u64,
+    now: std::time::SystemTime,
+) -> Result<std::time::Duration, String> {
+    let now = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| "System clock is unavailable.".to_string())?;
+    optn_runtime::tx_broadcast::remaining_submission_time(expires_at_ms, now).map_err(str::to_owned)
+}
+
 /// Relay the exact signed BCH/CashToken bytes reviewed in the retained UI.
 /// This never signs, rebuilds, chooses a legacy server or bypasses Rust policy.
 #[tauri::command]
@@ -240,9 +250,21 @@ pub async fn optn_wallet_broadcast(
         // Provider acquisition can yield. Bind the same bytes and reread durable
         // holds immediately before the coordinator is allowed to start I/O.
         preflight_signed(&app, &runtime, &request, &raw).await?;
-        let outcome = BroadcastCoordinator
-            .submit_guarded(&mut service, prepared.raw, prepared.wire_txid, &guard)
-            .await;
+        let coordinator = BroadcastCoordinator;
+        let submission =
+            coordinator.submit_guarded(&mut service, prepared.raw, prepared.wire_txid, &guard);
+        let outcome = if let Some(expiry) = request.expires_at_ms {
+            let remaining = submission_window(expiry, std::time::SystemTime::now())?;
+            optn_runtime::tx_broadcast::with_merchant_deadline(
+                expiry,
+                remaining,
+                prepared.wire_txid,
+                submission,
+            )
+            .await
+        } else {
+            submission.await
+        };
         Ok::<_, String>((prepared.txid, outcome))
     }
     .await;
@@ -362,6 +384,18 @@ pub async fn optn_wallet_send(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn merchant_deadline_at_handoff_is_exclusive() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let now = UNIX_EPOCH + Duration::from_millis(4000);
+        assert!(super::submission_window(3999, now).is_err());
+        assert!(super::submission_window(4000, now).is_err());
+        assert_eq!(
+            super::submission_window(4001, now).unwrap(),
+            Duration::from_millis(1)
+        );
+    }
+
     #[test]
     fn hold_owner_requires_the_authoritative_open_session() {
         let status = optn_transport::WalletSecurityStatus {

@@ -1135,6 +1135,13 @@ impl Session {
             bytes.push(b'\n');
         }
         timeout(self.request_timeout, async {
+            if requests
+                .iter()
+                .any(|(method, _)| *method == "blockchain.transaction.broadcast")
+            {
+                optn_runtime::tx_broadcast::authorize_broadcast_write()
+                    .map_err(|e| ChainBackendError::Rejected(e.into()))?;
+            }
             self.reader
                 .get_mut()
                 .write_all(&bytes)
@@ -2718,6 +2725,28 @@ mod tests {
         drop(backend);
         server.await.unwrap();
         result
+    }
+
+    #[tokio::test]
+    async fn merchant_deadline_prevents_electrum_write_after_session_setup() {
+        use optn_runtime::tx_broadcast::{with_merchant_deadline, BroadcastState};
+        let txid = [0; 32];
+        // The outer timer is deliberately still pending. The write boundary itself
+        // must refuse the expired authorization, before the loopback server replies.
+        let outcome = with_merchant_deadline(0, Duration::from_secs(10), txid, async {
+            let error = broadcast_meeting("unexpected broadcast reached the server")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(error, ChainBackendError::Rejected(ref msg) if msg.contains("expired"))
+            );
+            BroadcastState::Rejected {
+                txid,
+                attempts: Vec::new(),
+            }
+        })
+        .await;
+        assert!(matches!(outcome, BroadcastState::Rejected { .. }));
     }
 
     #[tokio::test]

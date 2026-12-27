@@ -1,9 +1,12 @@
+import { buildCauldronPoolV0LockingBytecode } from '../../../../services/cauldron/script';
+import { guanacoLock } from '../../../../services/cauldron/guanaco';
 import { describe, expect, it } from 'vitest';
 
 import { Network } from '../../../../state/slices/networkSlice';
 import { toTokenAwareCashAddress } from '../../../../utils/cashAddress';
 import { CAULDRON_NATIVE_BCH } from '../../../../services/cauldron';
 import {
+  validateMerchantPaymentProposal,
   createMerchantPaymentProposalPayload,
   deserializeMerchantPaymentProposal,
   buildMerchantPaymentTransactionTemplate,
@@ -36,7 +39,9 @@ function createProposal(): MerchantPaymentProposal {
         amountSatoshis: 10_000_000n,
         tokenCategory: tokenId,
         tokenAmount: 10_000n,
-        lockingBytecode: new Uint8Array([0x51]),
+        lockingBytecode: buildCauldronPoolV0LockingBytecode({
+          withdrawPublicKeyHash: new Uint8Array(20),
+        }),
       },
     },
   };
@@ -135,6 +140,23 @@ function createDirectTokenProposal(): MerchantPaymentProposal {
 }
 
 describe('merchantPaymentProposal', () => {
+  it.each([
+    { tokenDecimals: 4 },
+    { tokenSymbol: 'MUSD' },
+    { tokenId: 'ef'.repeat(32) },
+  ])(
+    'requires the network-specific stablecoin identity for a payment',
+    (change) => {
+      const original = createReverseProposal();
+      expect(() =>
+        validateMerchantPaymentProposal(
+          { ...original, ...change },
+          Network.MAINNET,
+          original.createdAt
+        )
+      ).toThrow('supported stablecoin');
+    }
+  );
   it('rounds conversion splits half-up at the asset atomic precision', () => {
     expect(splitMerchantPaymentAmount(500n, 3_333n)).toEqual({
       converted: 167n,
@@ -176,6 +198,42 @@ describe('merchantPaymentProposal', () => {
     });
   });
 
+  for (const make of [createProposal, createReverseProposal]) {
+    it('preserves the Guanaco tier and lock through the merchant QR', () => {
+      const proposal = make();
+      const pool = proposal.route.trades[0].pool;
+      pool.version = 'guanaco-v1';
+      pool.parameters.feeLevel = 0;
+      pool.output.lockingBytecode = guanacoLock(
+        pool.parameters.withdrawPublicKeyHash,
+        0
+      );
+      const { payload } = createMerchantPaymentProposalPayload(proposal);
+      expect(
+        deserializeMerchantPaymentProposal(
+          payload,
+          Network.MAINNET,
+          proposal.createdAt
+        )
+      ).toEqual(proposal);
+    });
+  }
+
+  it.each([createProposal, createReverseProposal])(
+    'rejects a mismatched pool contract on both proposal versions',
+    (make) => {
+      const proposal = make();
+      const pool = proposal.route.trades[0].pool;
+      pool.output.lockingBytecode = guanacoLock(
+        pool.parameters.withdrawPublicKeyHash,
+        0
+      );
+      expect(() => createMerchantPaymentProposalPayload(proposal)).toThrow(
+        'Invalid DEX proposal contract'
+      );
+    }
+  );
+
   it('rejects a proposal with mismatched token demand', () => {
     const proposal = createProposal();
     proposal.route.summary.demand = 999n;
@@ -207,7 +265,6 @@ describe('merchantPaymentProposal', () => {
           ...baseTrade.pool.output,
           amountSatoshis: 10_000_000n + BigInt(index),
           tokenAmount: 10_000n + BigInt(index),
-          lockingBytecode: new Uint8Array([0x51, index]),
         },
       },
     }));

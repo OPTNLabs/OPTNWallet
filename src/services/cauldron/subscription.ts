@@ -1,3 +1,4 @@
+import { withTimeout } from '../../utils/withTimeout';
 import {
   ElectrumClient,
   type ElectrumClientEvents,
@@ -65,23 +66,6 @@ export function parseCauldronServerEntry(entry: string, defaultPort = 50004) {
     port: port ? Number(port) : defaultPort,
     encrypted: true,
   };
-}
-
-function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  label: string
-): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  const timeoutPromise = new Promise<never>((_, reject) => {
-    timeout = setTimeout(
-      () => reject(new Error(`${label} timed out after ${ms}ms`)),
-      ms
-    );
-  });
-  return Promise.race([promise, timeoutPromise]).finally(() =>
-    clearTimeout(timeout)
-  );
 }
 
 function normalizeTokenId(value: unknown): string {

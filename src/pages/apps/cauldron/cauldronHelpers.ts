@@ -1,12 +1,13 @@
 import {
   binToHex,
+  cashAddressToLockingBytecode,
   hexToBin,
   lockingBytecodeToCashAddress,
 } from '@bitauth/libauth';
 import type { Network } from '../../../state/slices/networkSlice';
 import type { UTXO } from '../../../types/types';
 import { derivePublicKeyHash } from '../../../utils/derivePublicKeyHash';
-import { parseSatoshis } from '../../../utils/binary';
+import { ensureUint8Array, parseSatoshis } from '../../../utils/binary';
 import { shortenHash } from '../../../utils/shortenHash';
 import {
   getCauldronPoolV0WithdrawPublicKeyHash,
@@ -22,6 +23,51 @@ import {
 } from '../../../services/cauldron';
 import type { CauldronApiClient } from '../../../services/cauldron/api';
 import OutboundTransactionTracker from '../../../services/OutboundTransactionTracker';
+
+type BuiltTrade =
+  import('../../../services/cauldron/tx').BuiltCauldronTradeRequest;
+
+export function getTradeNetworkFee(
+  built: Pick<BuiltTrade, 'sourceOutputs' | 'signRequest'>
+): bigint {
+  const inputs = built.sourceOutputs.reduce(
+    (sum, input) => sum + input.valueSatoshis,
+    0n
+  );
+  const transaction = built.signRequest.transaction.transaction;
+  if (typeof transaction === 'string')
+    throw new Error('Expected a built wallet transaction');
+  const outputs = transaction.outputs.reduce(
+    (sum, output) => sum + output.valueSatoshis,
+    0n
+  );
+  return inputs - outputs;
+}
+
+export function getMerchantWalletBchDebit(built: BuiltTrade): bigint {
+  const changeScripts = new Set(
+    [built.changeAddress, built.tokenChangeAddress ?? built.changeAddress].map(
+      (address) => {
+        const result = cashAddressToLockingBytecode(address);
+        if (typeof result === 'string')
+          throw new Error('Invalid wallet change address');
+        return binToHex(result.bytecode);
+      }
+    )
+  );
+  const funding = built.walletInputs.reduce(
+    (sum, input) => sum + parseSatoshis(input.utxo.amount ?? input.utxo.value),
+    0n
+  );
+  const returned = built.settlementOutputs.reduce(
+    (sum, output) =>
+      changeScripts.has(binToHex(output.lockingBytecode))
+        ? sum + output.valueSatoshis
+        : sum,
+    0n
+  );
+  return funding - returned;
+}
 
 export function shortTokenId(tokenId: string): string {
   return shortenHash(tokenId, 4, 4);
@@ -47,11 +93,7 @@ export function dedupeWalletPoolPositions(
 export function getWalletPoolDisplayKey(
   position: CauldronWalletPoolPosition
 ): string {
-  return (
-    position.pool.output.tokenCategory.trim().toLowerCase() ||
-    position.historyPoolId?.trim().toLowerCase() ||
-    getPoolSelectionId(position.pool)
-  );
+  return position.historyPoolId || getPoolSelectionId(position.pool);
 }
 
 export function dedupeWalletPoolPositionsForDisplay(
@@ -193,13 +235,6 @@ export function resolveCauldronPoolWithdrawPublicKeyHash(
   return recovered?.length === 20 ? recovered : direct;
 }
 
-function ensureUint8Array(value: unknown): Uint8Array {
-  if (value instanceof Uint8Array) return value;
-  if (Array.isArray(value)) return new Uint8Array(value);
-  if (typeof value === 'string' && value) return hexToBin(value);
-  return new Uint8Array();
-}
-
 export function logCauldronTxPlan(
   stage: string,
   payload: Record<string, unknown>
@@ -241,7 +276,7 @@ export function deserializePendingWalletPoolPositions(
       {
         pool: {
           ...candidate.pool,
-          parameters: { withdrawPublicKeyHash },
+          parameters: { ...candidate.pool.parameters, withdrawPublicKeyHash },
           output: {
             ...candidate.pool.output,
             lockingBytecode: ensureUint8Array(
@@ -316,13 +351,13 @@ export function loadCreatedWalletPoolTokenCategories(
 
 export function buildCreatedPoolParametersByLockingBytecode(
   pools: Array<CauldronPool | CauldronWalletPoolPosition>
-): Map<string, Uint8Array> {
-  const byBytecode = new Map<string, Uint8Array>();
+): Map<string, CauldronPool['parameters']> {
+  const byBytecode = new Map<string, CauldronPool['parameters']>();
   for (const entry of pools) {
     const pool = 'pool' in entry ? entry.pool : entry;
     byBytecode.set(
       binToHex(pool.output.lockingBytecode).toLowerCase(),
-      pool.parameters.withdrawPublicKeyHash
+      pool.parameters
     );
   }
   return byBytecode;
@@ -674,16 +709,21 @@ export function getChainRowLockingBytecode(
 export function parseWalletOwnedChainPools(params: {
   rows: Array<Record<string, unknown>>;
   ownerAddress: string | null;
-  withdrawPublicKeyHash: Uint8Array | null;
+  parameters: CauldronPool['parameters'] | null;
 }): Array<{ pool: CauldronPool; historyPoolId: string | null }> {
-  const { rows, ownerAddress, withdrawPublicKeyHash } = params;
+  const { rows, ownerAddress, parameters } = params;
   return rows.flatMap((row) => {
+    if (
+      row.nonfungible_token_capability != null ||
+      row.nonfungible_token_commitment != null
+    )
+      return [];
     const category = stripChaingraphHexBytes(row.token_category);
     const txHash = stripChaingraphHexBytes(
       row.transaction_hash ?? row.txid ?? row.tx_hash ?? row.new_utxo_txid
     );
     const outputIndex = Number(
-      row.output_index ?? row.tx_pos ?? row.vout ?? row.new_utxo_n ?? 0
+      row.output_index ?? row.tx_pos ?? row.vout ?? row.new_utxo_n
     );
     const valueSatoshis = parseSatoshis(
       row.value_satoshis ?? row.value ?? row.sats ?? row.amount
@@ -697,23 +737,26 @@ export function parseWalletOwnedChainPools(params: {
     );
     const lockingBytecode = getChainRowLockingBytecode(row, new Uint8Array());
     if (
-      !category ||
-      !txHash ||
+      !/^[0-9a-f]{64}$/.test(category) ||
+      !/^[0-9a-f]{64}$/.test(txHash) ||
+      !Number.isInteger(outputIndex) ||
+      outputIndex < 0 ||
+      outputIndex > 0xffffffff ||
       fungibleTokenAmount <= 0n ||
       valueSatoshis <= 0n ||
-      !withdrawPublicKeyHash
+      !parameters
     )
       return [];
     const parsed = tryParseCauldronPoolFromUtxo(
       {
         tx_hash: txHash,
         tx_pos: outputIndex,
-        value: Number(valueSatoshis),
-        amount: Number(valueSatoshis),
+        value: valueSatoshis,
+        amount: valueSatoshis,
         token: { category, amount: fungibleTokenAmount },
         lockingBytecode,
       },
-      { withdrawPublicKeyHash }
+      parameters
     );
     if (!parsed) return [];
     return [
@@ -721,7 +764,7 @@ export function parseWalletOwnedChainPools(params: {
         pool: {
           ...parsed,
           ownerAddress,
-          ownerPublicKeyHash: binToHex(withdrawPublicKeyHash),
+          ownerPublicKeyHash: binToHex(parameters.withdrawPublicKeyHash),
         },
         historyPoolId:
           typeof row.pool_id === 'string' && row.pool_id.trim()
@@ -866,16 +909,13 @@ export function resolveWalletAddressForPublicKeyHash(
 }
 export function resolvePoolWithdrawalOwnerAddress(args: {
   addresses: Array<{ address: string; tokenAddress?: string }>;
-  poolOwnerAddress?: string | null;
   withdrawPublicKeyHash: Uint8Array;
 }): string {
-  const { addresses, poolOwnerAddress, withdrawPublicKeyHash } = args;
   return (
-    poolOwnerAddress?.trim() ||
-    resolveWalletAddressForPublicKeyHash(addresses, withdrawPublicKeyHash) ||
-    addresses[0]?.address ||
-    addresses[0]?.tokenAddress ||
-    ''
+    resolveWalletAddressForPublicKeyHash(
+      args.addresses,
+      args.withdrawPublicKeyHash
+    ) ?? ''
   );
 }
 
@@ -928,16 +968,14 @@ export async function fetchWalletCreatedCauldronPools(
   network: string,
   apiClient: CauldronApiClient
 ): Promise<CauldronPool[]> {
-  const walletScopedRecords =
-    await OutboundTransactionTracker.listAll(walletId);
-  let candidates =
-    collectWalletCreatedCauldronPoolCandidates(walletScopedRecords);
-  if (candidates.length === 0) {
-    const allRecords = await OutboundTransactionTracker.listAll(null);
-    if (allRecords.length > walletScopedRecords.length) {
-      candidates = collectWalletCreatedCauldronPoolCandidates(allRecords);
-    }
-  }
+  if (!Number.isSafeInteger(walletId)) return [];
+  const records = await OutboundTransactionTracker.listAll(walletId);
+  const candidates = collectWalletCreatedCauldronPoolCandidates(
+    records.filter(
+      (record) =>
+        record.walletId === walletId && record.privacyRoute !== 'tor-only'
+    )
+  );
   if (candidates.length === 0) return [];
   const candidateKeys = new Set(
     candidates.map(

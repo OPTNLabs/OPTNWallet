@@ -49,10 +49,27 @@ npm lockfile; Axios and the Mocha serializer use the same patched ranges as npm.
 The source-map-js floor is 1.2.2 in both graphs for CVE-2026-93749; the regression
 checks valid mappings and rejects excessive, invalid and cumulative nested
 section offsets before conversion work begins.
-Axios starts at 1.20.0 for its request-option security fixes; the serializer
+Axios starts at 1.23.0 for its request-option security fixes; the serializer
 starts at 7.1.2 for the function-body script-escaping fix. The dependency security
 regressions exercise inherited HTTP methods and script-closing tags without
 contacting a server.
+
+Keep Vite at 8.2.6 or newer on the 8.x line. WalletConnect's exact
+`es-toolkit` pin is overridden for GHSA-mc5p-3gj7-h877. Remove the override
+once the installed client resolves a patched version (1.53.1 or later).
+
+WebdriverIO's Cheerio tree still requests domutils 3 and parse5 7. The
+overrides move it to domutils 4.1.2 and parse5 8.1.1 to address resource
+exhaustion in DOM traversal and parsing. Both use ESM on the supported Node
+runtime. The domutils patch restores the `isTag` export from domhandler for
+css-select and cheerio-select. Remove the patch and overrides when Cheerio's
+tree supports the fixed versions directly. Keep the selector regression in
+`dependencySecurity.test.mts` when checking upgrades.
+
+The native notification dependency needs zbus 6.9 or newer for
+RUSTSEC-2026-0724. Keep Tauri's Rust crate, JS API and CLI on matching minor
+versions. Tauri 2.12 allows tao 0.37.3, fixing RUSTSEC-2026-0717.
+
 The build-only `braces` dependency is a reviewed local fork while upstream has
 no release fixing GHSA-vfj7-8cjw-p6xm. See
 [`vendor/braces/README.md`](../vendor/braces/README.md) for exact provenance,

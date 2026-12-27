@@ -203,6 +203,13 @@ impl BchnRpcBackend {
         if let RpcAuth::Basic { username, password } = &self.config.auth {
             request = request.basic_auth(username, Some(password));
         }
+        if method == "sendrawtransaction" {
+            // reqwest performs DNS, TCP and TLS inside send(). The outer deadline
+            // cancels a slow connection, but we already marked the write attempted,
+            // so a timeout conservatively reports Uncertain even before HTTP bytes.
+            optn_runtime::tx_broadcast::authorize_broadcast_write()
+                .map_err(|e| ChainBackendError::Rejected(e.into()))?;
+        }
         let response = request.send().await.map_err(map_reqwest)?;
         let status = response.status();
         // BCHN answers a JSON-RPC error with HTTP 500 and the error in the
