@@ -274,3 +274,24 @@ it('rejects a block whose transaction list was padded with a duplicate', () => {
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
 });
+
+it('keeps WebdriverIO selectors working with the patched domutils release', () => {
+  // Cheerio-select and css-select still expect the isTag re-export from v3.
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      `
+        const assert = require('node:assert/strict');
+        const { createRequire } = require('node:module');
+        const { load } = createRequire(require.resolve('webdriverio'))('cheerio');
+        const $ = load('<main><span>GUA</span><span>BCH</span></main>');
+        assert.equal($('main > span').first().text(), 'GUA');
+        assert.equal($('span:eq(1)').text(), 'BCH');
+      `,
+    ],
+    { cwd: repoRoot, encoding: 'utf8', timeout: 10_000 }
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status, result.stderr).toBe(0);
+});
