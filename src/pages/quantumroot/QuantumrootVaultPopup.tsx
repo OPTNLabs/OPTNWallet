@@ -2,7 +2,6 @@ import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FaArrowRight,
-  FaBitcoin,
   FaCheckCircle,
   FaExclamationTriangle,
   FaQrcode,
@@ -14,6 +13,7 @@ import {
 } from 'react-icons/fa';
 
 import ActionTile from '../../components/ui/ActionTile';
+import BitcoinCashLogo from '../../components/ui/BitcoinCashLogo';
 import Popup from '../../components/transaction/Popup';
 import StatusChip from '../../components/ui/StatusChip';
 import TokenIdentityBadge from '../../components/ui/TokenIdentityBadge';
@@ -186,7 +186,7 @@ function getNextActionIcon(
 ) {
   switch (kind) {
     case 'open-cashtokens':
-      return <FaBitcoin className="text-[1.1rem]" />;
+      return <BitcoinCashLogo mono className="text-[1.1rem]" />;
     case 'pick-family':
       return <FaTag className="text-[1.1rem]" />;
     case 'send-approval-token':

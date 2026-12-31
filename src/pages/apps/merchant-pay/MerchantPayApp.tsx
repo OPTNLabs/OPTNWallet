@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { QRCodeSVG } from 'qrcode.react';
-import { FaBitcoin, FaDollarSign, FaUser } from 'react-icons/fa';
+import { FaDollarSign, FaUser } from 'react-icons/fa';
 import type { ReactNode } from 'react';
 
 import type { AddonAppDefinition, AddonManifest } from '../../../types/addons';
@@ -11,6 +11,7 @@ import { useAddonI18n } from '../../../i18n/useAddonI18n';
 import { selectCurrentNetwork } from '../../../state/selectors/networkSelectors';
 import { selectMerchantPayDefaultConversionBps } from '../../../state/slices/preferencesSlice';
 import type { RootState } from '../../../state/store';
+import BitcoinCashLogo from '../../../components/ui/BitcoinCashLogo';
 import WalletScreen from '../../../components/ui/WalletScreen';
 import RouteExitFooter from '../../../components/ui/RouteExitFooter';
 import PageHeader from '../../../components/ui/PageHeader';
@@ -156,7 +157,7 @@ function MerchantAssetIcon({
         kind === 'customer'
           ? 'bg-sky-400 text-sky-950'
           : asset === 'bch'
-            ? 'bg-orange-400 text-orange-950'
+            ? ''
             : 'bg-emerald-400 text-emerald-950'
       }`}
       aria-hidden="true"
@@ -164,7 +165,7 @@ function MerchantAssetIcon({
       {kind === 'customer' ? (
         <FaUser />
       ) : asset === 'bch' ? (
-        <FaBitcoin />
+        <BitcoinCashLogo className="h-full w-full" />
       ) : (
         <FaDollarSign />
       )}

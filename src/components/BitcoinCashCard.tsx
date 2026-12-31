@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { RootState } from '../state/store';
-import { FaBitcoin } from 'react-icons/fa';
+import BitcoinCashLogo from './ui/BitcoinCashLogo';
 import { SATSINBITCOIN } from '../utils/constants';
 
 interface Props {
@@ -40,7 +40,7 @@ const BitcoinCashCard: React.FC<Props> = ({
     <div className="wallet-card p-4 mb-4 flex flex-col w-full max-w-md">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
-          <FaBitcoin className="wallet-accent-icon text-3xl" />
+          <BitcoinCashLogo className="text-3xl" />
           {mode === DisplayMode.BCH ? (
             <div>
               <div className="text-lg font-bold">${totalUsd} USD</div>

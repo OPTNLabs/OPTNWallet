@@ -7,6 +7,7 @@ import { RootState } from '../state/store';
 import { FaBitcoin, FaEthereum } from 'react-icons/fa';
 import { formatNumber } from '../i18n/format';
 import { useI18n } from '../i18n/useI18n';
+import BitcoinCashLogo from './ui/BitcoinCashLogo';
 
 // Desktop renders the wallet as a fixed ~480px centered column at any window size, so the
 // price ticker should always show a single card (the look that fits the column). The
@@ -26,7 +27,7 @@ const getLogo = (symbol: string) => {
     case 'BTC':
       return <FaBitcoin className="wallet-coin-btc text-3xl mr-3" />;
     case 'BCH':
-      return <FaBitcoin className="wallet-accent-icon text-3xl mr-3" />;
+      return <BitcoinCashLogo className="text-3xl mr-3" />;
     case 'ETH':
       return <FaEthereum className="wallet-coin-eth text-3xl mr-3" />;
     default:
