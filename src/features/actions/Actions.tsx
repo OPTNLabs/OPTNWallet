@@ -1,16 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import {
-  FaArrowDown,
-  FaBitcoin,
-  FaPaperPlane,
-  FaPlus,
-  FaQrcode,
-} from 'react-icons/fa';
+import { FaArrowDown, FaPaperPlane, FaPlus, FaQrcode } from 'react-icons/fa';
 import { RootState } from '../../state/store';
 import { selectCurrentNetwork } from '../../state/selectors/networkSelectors';
 import { Network } from '../../state/slices/networkSlice';
+import BitcoinCashLogo from '../../components/ui/BitcoinCashLogo';
 import PageHeader from '../../components/ui/PageHeader';
 import SectionCard from '../../components/ui/SectionCard';
 import SectionHeader from '../../components/ui/SectionHeader';
@@ -88,7 +83,7 @@ function getBasicActionIcon(title: string) {
     case 'Scan QR':
       return <FaQrcode />;
     case 'CashTokens':
-      return <FaBitcoin />;
+      return <BitcoinCashLogo mono />;
     default:
       return <FaPlus />;
   }
@@ -99,7 +94,7 @@ function getAdvancedActionIcon(title: string) {
     case 'Multisig Setup':
       return <FaQrcode />;
     case 'Quantumroot':
-      return <FaBitcoin />;
+      return <BitcoinCashLogo mono />;
     case 'Transaction Builder':
       return <FaPaperPlane />;
     case 'Contracts':

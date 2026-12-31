@@ -1,6 +1,6 @@
 import React from 'react';
-import { FaBitcoin } from 'react-icons/fa';
 import RemoteImg from '../RemoteImg';
+import BitcoinCashLogo from './BitcoinCashLogo';
 
 type TokenAvatarProps = {
   iconUri?: string | null;
@@ -16,7 +16,7 @@ const TokenAvatar: React.FC<TokenAvatarProps> = ({
   sizeClassName = 'h-10 w-10',
 }) => {
   const fallback = (
-    <FaBitcoin className={`${fallbackClassName} text-[1.35rem]`} />
+    <BitcoinCashLogo mono className={`${fallbackClassName} text-[1.35rem]`} />
   );
   return (
     <div

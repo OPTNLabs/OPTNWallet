@@ -1,11 +1,11 @@
 // src/components/transaction/SelectedUTXOsDisplay.tsx
 import { useState, type KeyboardEvent } from 'react';
-import { FaBitcoin } from 'react-icons/fa';
 import { UTXO } from '../../../types/types';
 import Popup from './Popup';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../state/store';
 import useSharedTokenMetadata from '../../../hooks/useSharedTokenMetadata';
+import BitcoinCashLogo from '../../../components/ui/BitcoinCashLogo';
 import TokenIdentityBadge from '../../../components/ui/TokenIdentityBadge';
 import {
   formatAtomicTokenAmount,
@@ -241,7 +241,7 @@ export default function SelectedUTXOsDisplay({
                       ) : (
                         <>
                           <div className="flex items-center">
-                            <FaBitcoin className="wallet-accent-icon text-3xl mr-2" />
+                            <BitcoinCashLogo className="text-3xl mr-2" />
                             <span className="font-medium">
                               {t('assets.bitcoinCash')}
                             </span>
