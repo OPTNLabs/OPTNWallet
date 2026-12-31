@@ -1,4 +1,5 @@
 import {
+  AuthenticationErrorCommon,
   bigIntToVmNumber,
   binToHex,
   createVirtualMachineBch2026,
@@ -8,6 +9,7 @@ import {
   type Output,
   type TransactionCommon,
 } from '@bitauth/libauth';
+import type { TokenCapability } from '../cashtokens';
 
 export type NftFieldEncoding =
   | {
@@ -88,9 +90,19 @@ export type NftParseFailure = {
 
 export type NftParseResult = NftParseSuccess | NftParseFailure;
 
+/**
+ * The output that holds the NFT, as far as parse bytecode can read it. The
+ * token fields and the value are required: bytecode may branch on any of them,
+ * so a stand-in value can select the wrong NFT type.
+ */
 export type NftUtxoLike = {
+  /** Category in the usual display order, 64 hex characters. */
+  category: string;
+  capability: TokenCapability;
   commitment: string;
-  valueSatoshis?: bigint;
+  /** Fungible tokens held by the same output. */
+  amount: bigint;
+  valueSatoshis: bigint;
   lockingBytecode?: Uint8Array;
 };
 
@@ -344,6 +356,10 @@ export function parseNftCommitment(
   if (!/^[0-9a-f]*$/i.test(commitment) || commitment.length % 2 !== 0) {
     return { success: false, error: 'Invalid NFT commitment hex.' };
   }
+  const category = utxo.category.trim();
+  if (!/^[0-9a-f]{64}$/i.test(category)) {
+    return { success: false, error: 'Invalid NFT category hex.' };
+  }
 
   const bytecodeHex = parseInfo.bytecode.trim();
   let bytecode: Uint8Array;
@@ -361,12 +377,12 @@ export function parseNftCommitment(
 
   const nftOutput: Output = {
     lockingBytecode: utxo.lockingBytecode ?? new Uint8Array(0),
-    valueSatoshis: utxo.valueSatoshis ?? 0n,
+    valueSatoshis: utxo.valueSatoshis,
     token: {
-      category: new Uint8Array(32),
-      amount: 0n,
+      category: hexToBin(category),
+      amount: utxo.amount,
       nft: {
-        capability: 'none',
+        capability: utxo.capability,
         commitment: hexToBin(commitment),
       },
     },
@@ -409,7 +425,16 @@ export function parseNftCommitment(
   };
 
   const finalState = nftParsingVm.evaluate(program);
-  if (finalState.error !== undefined) {
+  // The spec wants a single item left on the main stack, but published
+  // registries leave more, ParyonUSD's V1 loan schema among them. libauth
+  // reports that only after the bytecode has run to its end, so the altstack is
+  // complete. Any other error can stop the bytecode halfway and fails the parse.
+  const onlyLeftExtraItems =
+    finalState.stack.length > 1 &&
+    finalState.error?.startsWith(
+      AuthenticationErrorCommon.requiresCleanStackLockingBytecode
+    );
+  if (finalState.error !== undefined && !onlyLeftExtraItems) {
     return { success: false, error: `VM evaluation failed: ${finalState.error}` };
   }
   if (finalState.alternateStack.length === 0) {

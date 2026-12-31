@@ -1,3 +1,4 @@
+import initSqlJs from 'sql.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@capacitor/filesystem', () => ({
@@ -37,6 +38,7 @@ vi.mock('../../apis/DatabaseManager/DatabaseService', () => ({
 
 import BcmrService from '../BcmrService';
 import { ipfsFetch } from '../../utils/ipfs';
+import { createTables } from '../../utils/schema/schema';
 
 describe('BcmrService', () => {
   beforeEach(() => {
@@ -347,6 +349,34 @@ describe('BcmrService', () => {
     expect(snapshot.name).toBe('Merged Token');
     expect(snapshot.token?.symbol).toBe('MRG');
     expect(snapshot.uris?.icon).toBe('ipfs://merged-icon');
+  });
+
+  it('returns the NFT parse info of a cached token where a fresh snapshot has it', async () => {
+    const category = 'ab'.repeat(32);
+    const token = {
+      category,
+      symbol: 'KEY',
+      decimals: 0,
+      nfts: {
+        parse: { bytecode: '00cf6b', types: { '01': { name: 'Loan Key' } } },
+      },
+    };
+    const db = new (await initSqlJs()).Database();
+    createTables(db);
+    const service = new BcmrService();
+    const internals = service as unknown as {
+      db: typeof db;
+      storeSnapshot: (authbase: string, snapshot: unknown) => Promise<void>;
+    };
+    internals.db = db;
+
+    await internals.storeSnapshot(category, { name: 'Loan Key', token });
+
+    await expect(service.getSnapshot(category)).resolves.toMatchObject({
+      name: 'Loan Key',
+      is_nft: true,
+      token,
+    });
   });
 
   it('fetches gateway-hosted IPFS icons instead of returning a CORP-blocked URL', async () => {

@@ -12,6 +12,7 @@ import {
   type ParsedNftField,
 } from '../services/nftParsing/nftParsing';
 import { shortenHash } from '../utils/shortenHash';
+import { toBigIntAmount } from '../utils/tokenOutputSats';
 
 function isTokenUtxo(utxo: UTXO): boolean {
   return Boolean(utxo.token?.category);
@@ -204,7 +205,18 @@ export function buildNftCardModels(
     if (parseInfo) {
       const result =
         parseInfo.bytecode.length > 0
-          ? parseNftCommitment({ commitment }, parseInfo)
+          ? parseNftCommitment(
+              {
+                category: instance.category,
+                capability: instance.capability,
+                commitment,
+                amount: toBigIntAmount(instance.utxo.token?.amount),
+                valueSatoshis: toBigIntAmount(
+                  instance.utxo.satoshis ?? instance.utxo.value
+                ),
+              },
+              parseInfo
+            )
           : lookupSequentialNftType(commitment, parseInfo);
       if (result.success === true) {
         parsed = true;

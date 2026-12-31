@@ -18,7 +18,7 @@ function lockingBytecodeFor(address: string): Uint8Array {
   return converted.bytecode;
 }
 
-function toBigIntAmount(value: unknown): bigint {
+export function toBigIntAmount(value: unknown): bigint {
   if (typeof value === 'bigint') return value;
   if (typeof value === 'number')
     return BigInt(Number.isFinite(value) ? Math.trunc(value) : 0);

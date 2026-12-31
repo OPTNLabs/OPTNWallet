@@ -541,9 +541,11 @@ export default class BcmrService {
           category: row.category as string,
           symbol: row.symbol as string,
           decimals: row.decimals as number,
+          // Same place as in a freshly loaded identity snapshot, where the
+          // NFT parser looks for it.
+          nfts: row.nfts ? JSON.parse(row.nfts as string) : undefined,
         },
         is_nft: row.is_nft === 1,
-        nfts: row.nfts ? JSON.parse(row.nfts as string) : undefined,
         uris: row.uris ? JSON.parse(row.uris as string) : undefined,
         extensions: row.extensions
           ? JSON.parse(row.extensions as string)

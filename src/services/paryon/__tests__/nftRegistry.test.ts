@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { Network } from '../../../state/slices/networkSlice';
-import { parseNftCommitment } from '../../nftParsing/nftParsing';
+import {
+  parseNftCommitment,
+  type NftUtxoLike,
+} from '../../nftParsing/nftParsing';
 import {
   isParyonLoanKeyCategory,
   paryonNftCategory,
@@ -13,6 +16,14 @@ import { PARYON_MAINNET_V1_DEPLOYMENT } from '../config';
 
 const { paryonTokenId, loanKeyFactoryTokenId } =
   PARYON_MAINNET_V1_DEPLOYMENT.tokenIds;
+
+const protocolNft = (commitment: string): NftUtxoLike => ({
+  category: paryonTokenId,
+  capability: 'mutable',
+  commitment,
+  amount: 0n,
+  valueSatoshis: 1000n,
+});
 
 const littleEndian = (value: bigint, bytes: number): string => {
   const out: string[] = [];
@@ -65,7 +76,7 @@ describe('ParyonUSD loan commitment parsing', () => {
     expect(commitment).toHaveLength(54);
 
     const result = parseNftCommitment(
-      { commitment },
+      protocolNft(commitment),
       PARYON_LOAN_PARSE_INFO
     );
     expect(result.success).toBe(true);
@@ -97,14 +108,14 @@ describe('ParyonUSD loan commitment parsing', () => {
 
   it('parses a zero-value loan', () => {
     const result = parseNftCommitment(
-      {
-        commitment: buildLoanCommitment({
+      protocolNft(
+        buildLoanCommitment({
           borrowedAmount: 0n,
           periodBorrowing: 0,
           startingInterest: 0,
           interestManagerConfiguration: '00'.repeat(5),
-        }),
-      },
+        })
+      ),
       PARYON_LOAN_PARSE_INFO
     );
     expect(result.success).toBe(true);
@@ -119,7 +130,7 @@ describe('ParyonUSD loan commitment parsing', () => {
 describe('ParyonUSD loan key parsing', () => {
   it('parses the 0x01 commitment as a loan key with no fields', () => {
     const result = parseNftCommitment(
-      { commitment: '01' },
+      { ...protocolNft('01'), category: loanKeyFactoryTokenId },
       PARYON_LOAN_KEY_PARSE_INFO
     );
     expect(result.success).toBe(true);
