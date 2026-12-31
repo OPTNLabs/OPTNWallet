@@ -226,6 +226,99 @@ describe('buildNftCardModels', () => {
     });
   });
 
+  it('names NFTs with the same commitment by their capability', () => {
+    const [plain] = instancesFor('01');
+    const cards = buildNftCardModels(
+      [plain, { ...plain, outpoint: '1:0', capability: 'minting' as const }],
+      {
+        [category]: {
+          symbol: 'KEY',
+          nfts: {
+            parse: {
+              bytecode: '00ce01207f776b',
+              types: {
+                '': { name: 'Interest Management Key' },
+                '02': { name: 'Owner Key' },
+              },
+            },
+          },
+        },
+      }
+    );
+
+    expect(cards.map((card) => card.primaryLabel)).toEqual([
+      'Interest Management Key',
+      'Owner Key',
+    ]);
+  });
+
+  it('hands the tokens held beside the NFT to the parse bytecode', () => {
+    const [instance] = instancesFor('01');
+    instance.utxo.token = { ...instance.utxo.token!, amount: 250 };
+
+    const [card] = buildNftCardModels([instance], {
+      [category]: {
+        symbol: 'KEY',
+        nfts: {
+          parse: {
+            bytecode: '006b00d06b',
+            types: { '': { name: 'Receipt', fields: ['held'] } },
+          },
+          fields: { held: { encoding: { type: 'number' } } },
+        },
+      },
+    });
+
+    expect(card.fields[0]?.parsedValue).toMatchObject({ value: 250n });
+  });
+
+  it('reads a loan with the parse info ParyonUSD publishes', () => {
+    // From the registry of 26 April 2026. The collateral is the value of the
+    // output itself, and the bytecode leaves two items on the main stack.
+    const number = (unit: string, decimals: number) =>
+      ({ encoding: { type: 'number', unit, decimals } }) as const;
+    const [loan] = instancesFor(
+      '01' + // type
+        '404b4c000000' + // borrowed: 50,000.00 PUSD
+        '000000000000' + // being redeemed
+        '00' + // status
+        '05000000' + // interest paid up to period
+        '0a00' + // current interest rate
+        '0c00' + // next interest rate
+        '01' + // interest manager
+        '0a00' + // lowest rate of the manager
+        '6400' // highest rate of the manager
+    );
+    loan.utxo = { ...loan.utxo, value: 123_456_789, amount: 123_456_789 };
+
+    const [card] = buildNftCardModels([loan], {
+      [category]: {
+        symbol: 'PUSD',
+        nfts: {
+          parse: {
+            bytecode:
+              '00cf517f7c81760087636b547f7c816b547f7c816b68765187636b567f7c816b' +
+              '00c66b567f7c816b517f7c816b547f7c816b527f7c81026d01956b527f7c8102' +
+              '6d01956b517f7c816b527f7c81026d01956b527f7c81026d01956b68',
+            types: {
+              '01': { name: 'Loan', fields: ['borrowed', 'collateral'] },
+            },
+          },
+          fields: {
+            borrowed: number('PUSD', 2),
+            collateral: number('BCH', 8),
+          },
+        },
+      },
+    });
+
+    expect(card.parseError).toBeUndefined();
+    expect(card.primaryLabel).toBe('Loan');
+    expect(card.fields).toHaveLength(10);
+    expect(card.fields[0]?.parsedValue?.formatted).toBe('50000 PUSD');
+    expect(card.fields[1]?.parsedValue?.formatted).toBe('1.23456789 BCH');
+  });
+
   it('matches sequential commitments to sequential types', () => {
     const cards = buildNftCardModels(instancesFor('8000'), {
       [category]: {

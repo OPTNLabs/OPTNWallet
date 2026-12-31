@@ -1,5 +1,6 @@
 // src/types/types.ts
 
+import type { NftCategory } from '@bitauth/libauth';
 import type { TokenCapability } from '../services/cashtokens';
 
 export interface Token {
@@ -205,9 +206,9 @@ export interface BcmrTokenMetadata {
     category: string;
     decimals: number;
     symbol: string;
+    nfts?: NftCategory;
   };
   is_nft: boolean;
-  nfts?: Record<string, BcmrNftMetadata>;
   uris: Record<string, string>;
   extensions: BcmrExtensions;
   lastFetch?: string | null;

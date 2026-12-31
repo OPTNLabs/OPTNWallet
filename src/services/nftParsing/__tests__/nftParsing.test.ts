@@ -7,7 +7,22 @@ import {
   nftTickerSymbol,
   parseNftCommitment,
   type NftParseInfo,
+  type NftUtxoLike,
 } from '../nftParsing';
+
+// Not a palindrome, so a reversed byte order shows.
+const CATEGORY = `${'00'.repeat(15)}01${'ab'.repeat(16)}`;
+const CATEGORY_ON_THE_STACK = `${'ab'.repeat(16)}01${'00'.repeat(15)}`;
+
+function plainNft(commitment: string): NftUtxoLike {
+  return {
+    category: CATEGORY,
+    capability: 'none',
+    commitment,
+    amount: 0n,
+    valueSatoshis: 1000n,
+  };
+}
 
 const PLEDGE_PARSE_INFO: NftParseInfo = {
   bytecode: '006b00cf6b',
@@ -28,10 +43,7 @@ const PLEDGE_PARSE_INFO: NftParseInfo = {
 
 describe('parseNftCommitment (parsable NFTs)', () => {
   it('parses the chip-bcmr decentralized-application example', () => {
-    const result = parseNftCommitment(
-      { commitment: '00e1f505' },
-      PLEDGE_PARSE_INFO
-    );
+    const result = parseNftCommitment(plainNft('00e1f505'), PLEDGE_PARSE_INFO);
 
     expect(result.success).toBe(true);
     if (!result.success) return;
@@ -71,7 +83,7 @@ describe('parseNftCommitment (parsable NFTs)', () => {
       },
     };
 
-    const result = parseNftCommitment({ commitment: '012a' }, parseInfo);
+    const result = parseNftCommitment(plainNft('012a'), parseInfo);
 
     expect(result.success).toBe(true);
     if (!result.success) return;
@@ -87,67 +99,98 @@ describe('parseNftCommitment (parsable NFTs)', () => {
     });
   });
 
-  it('fails clean-stack check on the draft single-OP_TOALTSTACK form', () => {
-    const result = parseNftCommitment(
-      { commitment: '012a' },
-      {
-        bytecode: '00cf517f7c6b',
-        types: { '01': { name: 'Traits' } },
-      }
-    );
+  it('accepts extra items left on the main stack', () => {
+    // The draft form with a single OP_TOALTSTACK leaves the rest of the
+    // commitment behind. The spec counts that as a failed parse, but published
+    // registries rely on it.
+    const result = parseNftCommitment(plainNft('012a'), {
+      bytecode: '00cf517f7c6b',
+      types: { '01': { name: 'Traits' } },
+    });
+    expect(result).toMatchObject({
+      success: true,
+      nftTypeName: 'Traits',
+      altstackHex: ['01'],
+    });
+  });
+
+  it('fails when the bytecode empties the main stack', () => {
+    // OP_TOALTSTACK first moves the unlocking OP_1, which is no type key.
+    const result = parseNftCommitment(plainNft('012a'), {
+      bytecode: '6b00cf6b',
+      types: { '01': { name: 'Traits' } },
+    });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toContain('unexpected number of items on the stack');
+  });
+
+  it('fails when the bytecode stops halfway with items on both stacks', () => {
+    // The type key is on the altstack before OP_0 OP_VERIFY ends the run.
+    const result = parseNftCommitment(plainNft('01'), {
+      bytecode: '00cf6b510069',
+      types: { '01': { name: 'Traits' } },
+    });
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toContain('VM evaluation failed');
-    expect(result.error).toContain(
-      'unexpected number of items on the stack'
-    );
   });
 
   it('fails when the type key has no matching definition', () => {
-    const result = parseNftCommitment(
-      { commitment: '00e1f505' },
-      { bytecode: '006b00cf6b', types: { '02': { name: 'Other' } } }
-    );
+    const result = parseNftCommitment(plainNft('00e1f505'), {
+      bytecode: '006b00cf6b',
+      types: { '02': { name: 'Other' } },
+    });
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toContain('No NFT type definition');
   });
 
   it('fails on invalid commitment hex', () => {
-    const result = parseNftCommitment(
-      { commitment: 'xyz' },
-      PLEDGE_PARSE_INFO
-    );
+    const result = parseNftCommitment(plainNft('xyz'), PLEDGE_PARSE_INFO);
     expect(result.success).toBe(false);
   });
 
   it('fails on invalid or empty parse bytecode', () => {
     expect(
-      parseNftCommitment(
-        { commitment: '00e1f505' },
-        { bytecode: 'zz', types: {} }
-      ).success
+      parseNftCommitment(plainNft('00e1f505'), { bytecode: 'zz', types: {} })
+        .success
     ).toBe(false);
     expect(
-      parseNftCommitment(
-        { commitment: '00e1f505' },
-        { bytecode: '', types: {} }
-      ).success
+      parseNftCommitment(plainNft('00e1f505'), { bytecode: '', types: {} })
+        .success
     ).toBe(false);
   });
 
   it('fails on malformed bytecode at the VM level', () => {
-    const result = parseNftCommitment(
-      { commitment: '00e1f505' },
-      { bytecode: '00cf517f', types: { '': { name: 'X' } } }
-    );
+    // The last opcode announces five bytes that do not follow.
+    const result = parseNftCommitment(plainNft('00e1f505'), {
+      bytecode: '00cf6b05',
+      types: { '00e1f505': { name: 'X' } },
+    });
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toContain('VM evaluation failed');
   });
 
+  it('fails when the bytecode leaves no type key on the altstack', () => {
+    const result = parseNftCommitment(plainNft('00e1f505'), {
+      bytecode: '00cf517f',
+      types: { '': { name: 'X' } },
+    });
+    expect(result).toEqual({
+      success: false,
+      error: 'Parse bytecode produced an empty altstack.',
+    });
+  });
+
   it('decodes every supported field encoding', () => {
-    const cases: Array<{ value: string; encoding: NftParseInfo['fields'] extends never ? never : NftParseInfo['fields'] }> = [
+    const cases: Array<{
+      value: string;
+      encoding: NftParseInfo['fields'] extends never
+        ? never
+        : NftParseInfo['fields'];
+    }> = [
       {
         value: '6869',
         encoding: { f: { encoding: { type: 'utf8' } } },
@@ -206,10 +249,11 @@ describe('parseNftCommitment (parsable NFTs)', () => {
     }>;
 
     for (const testCase of cases) {
-      const result = parseNftCommitment(
-        { commitment: testCase.value },
-        { bytecode: '006b00cf6b', types: { '': { name: 'Kitchen Sink', fields: ['f'] } }, fields: testCase.encoding }
-      );
+      const result = parseNftCommitment(plainNft(testCase.value), {
+        bytecode: '006b00cf6b',
+        types: { '': { name: 'Kitchen Sink', fields: ['f'] } },
+        fields: testCase.encoding,
+      });
       expect(result.success).toBe(true);
       if (!result.success) continue;
       expect(result.fields[0]?.parsedValue).toMatchObject(testCase.expected);
@@ -217,14 +261,11 @@ describe('parseNftCommitment (parsable NFTs)', () => {
   });
 
   it('decodes locktime as block height or timestamp', () => {
-    const blockResult = parseNftCommitment(
-      { commitment: '01' },
-      {
-        bytecode: '006b00cf6b',
-        types: { '': { name: 'T', fields: ['f'] } },
-        fields: { f: { encoding: { type: 'locktime' } } },
-      }
-    );
+    const blockResult = parseNftCommitment(plainNft('01'), {
+      bytecode: '006b00cf6b',
+      types: { '': { name: 'T', fields: ['f'] } },
+      fields: { f: { encoding: { type: 'locktime' } } },
+    });
     expect(blockResult.success).toBe(true);
     if (blockResult.success) {
       expect(blockResult.fields[0]?.parsedValue).toMatchObject({
@@ -234,14 +275,11 @@ describe('parseNftCommitment (parsable NFTs)', () => {
       });
     }
 
-    const timeResult = parseNftCommitment(
-      { commitment: '00ca9a3b' },
-      {
-        bytecode: '006b00cf6b',
-        types: { '': { name: 'T', fields: ['f'] } },
-        fields: { f: { encoding: { type: 'locktime' } } },
-      }
-    );
+    const timeResult = parseNftCommitment(plainNft('00ca9a3b'), {
+      bytecode: '006b00cf6b',
+      types: { '': { name: 'T', fields: ['f'] } },
+      fields: { f: { encoding: { type: 'locktime' } } },
+    });
     expect(timeResult.success).toBe(true);
     if (timeResult.success) {
       expect(timeResult.fields[0]?.parsedValue).toMatchObject({
@@ -253,14 +291,11 @@ describe('parseNftCommitment (parsable NFTs)', () => {
   });
 
   it('decodes padded (non-minimal) VM numbers for number fields', () => {
-    const result = parseNftCommitment(
-      { commitment: '0100' },
-      {
-        bytecode: '006b00cf6b',
-        types: { '': { name: 'T', fields: ['f'] } },
-        fields: { f: { encoding: { type: 'number' } } },
-      }
-    );
+    const result = parseNftCommitment(plainNft('0100'), {
+      bytecode: '006b00cf6b',
+      types: { '': { name: 'T', fields: ['f'] } },
+      fields: { f: { encoding: { type: 'number' } } },
+    });
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.fields[0]?.parsedValue).toMatchObject({
@@ -272,30 +307,96 @@ describe('parseNftCommitment (parsable NFTs)', () => {
   });
 
   it('rejects non-boolean values for boolean fields', () => {
-    const result = parseNftCommitment(
-      { commitment: '02' },
-      {
-        bytecode: '006b00cf6b',
-        types: { '': { name: 'T', fields: ['f'] } },
-        fields: { f: { encoding: { type: 'boolean' } } },
-      }
-    );
+    const result = parseNftCommitment(plainNft('02'), {
+      bytecode: '006b00cf6b',
+      types: { '': { name: 'T', fields: ['f'] } },
+      fields: { f: { encoding: { type: 'boolean' } } },
+    });
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toContain('boolean');
   });
 
   it('renders plain hex for fields without a definition', () => {
-    const result = parseNftCommitment(
-      { commitment: '00e1f505' },
-      { bytecode: '006b00cf6b', types: { '': { name: 'Pledge Receipt' } } }
-    );
+    const result = parseNftCommitment(plainNft('00e1f505'), {
+      bytecode: '006b00cf6b',
+      types: { '': { name: 'Pledge Receipt' } },
+    });
     expect(result.success).toBe(true);
     if (!result.success) return;
     expect(result.fields).toHaveLength(1);
     expect(result.fields[0]?.value).toBe('00e1f505');
     expect(result.fields[0]?.parsedValue).toBeUndefined();
   });
+});
+
+describe('parseNftCommitment (what the bytecode reads of the output)', () => {
+  // OP_0 OP_UTXOTOKENCATEGORY <32> OP_SPLIT OP_NIP OP_TOALTSTACK: the type key
+  // is the capability byte behind the category.
+  const byCapability: NftParseInfo = {
+    bytecode: '00ce01207f776b',
+    types: {
+      '': { name: 'Interest Management Key' },
+      '01': { name: 'Mutable Key' },
+      '02': { name: 'Owner Key' },
+    },
+  };
+
+  it.each([
+    ['none', 'Interest Management Key'],
+    ['mutable', 'Mutable Key'],
+    ['minting', 'Owner Key'],
+  ] as const)('tells a %s NFT by its capability', (capability, name) => {
+    expect(
+      parseNftCommitment({ ...plainNft('01'), capability }, byCapability)
+    ).toMatchObject({ success: true, nftTypeName: name });
+  });
+
+  it('gives the bytecode the category in the byte order of the VM', () => {
+    const type = { name: 'Known Category' };
+    expect(
+      parseNftCommitment(plainNft('01'), {
+        bytecode: '00ce6b',
+        types: { [CATEGORY_ON_THE_STACK]: type },
+      })
+    ).toMatchObject({ success: true, nftTypeName: type.name });
+  });
+
+  it('gives the bytecode the token amount and the value', () => {
+    // OP_0 OP_TOALTSTACK, then OP_UTXOTOKENAMOUNT and OP_UTXOVALUE of input 0.
+    expect(
+      parseNftCommitment(
+        {
+          ...plainNft('01'),
+          amount: 9_007_199_254_740_993n,
+          valueSatoshis: 546n,
+        },
+        {
+          bytecode: '006b00d06b00c66b',
+          types: { '': { name: 'T', fields: ['amount', 'value'] } },
+          fields: {
+            amount: { encoding: { type: 'number' } },
+            value: { encoding: { type: 'number' } },
+          },
+        }
+      )
+    ).toMatchObject({
+      success: true,
+      fields: [
+        { parsedValue: { value: 9_007_199_254_740_993n } },
+        { parsedValue: { value: 546n } },
+      ],
+    });
+  });
+
+  it.each(['', 'ab'.repeat(31), 'ab'.repeat(33), 'zz'.repeat(32)])(
+    'refuses the category "%s"',
+    (category) => {
+      expect(
+        parseNftCommitment({ ...plainNft('01'), category }, byCapability)
+      ).toEqual({ success: false, error: 'Invalid NFT category hex.' });
+    }
+  );
 });
 
 describe('lookupSequentialNftType', () => {
