@@ -9,6 +9,9 @@
     "withGlobalTauri": true
   },
   "bundle": {
-    "resources": []
+    "resources": [],
+    "iOS": {
+      "minimumSystemVersion": "14.0"
+    }
   }
 }

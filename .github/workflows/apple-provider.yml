@@ -46,7 +46,7 @@ jobs:
         run: cargo clippy -p optn-platform-apple --all-targets -- -D warnings
   apple-native:
     name: Apple native provider (iOS 14)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -78,7 +78,7 @@ jobs:
 
   apple-opal-gated:
     name: Apple Opal flavor (GATED, not iOS 14 parity)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - name: Checkout

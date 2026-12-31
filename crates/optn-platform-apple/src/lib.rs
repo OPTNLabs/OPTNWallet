@@ -35,7 +35,7 @@ pub const OPTN_IOS_DEPLOYMENT_TARGET: &str = "14.0";
 /// Authoritative iOS evidence file inside this repository.
 pub const OPTN_IOS_DEPLOYMENT_EVIDENCE: &str = "ios/App/App.xcodeproj/project.pbxproj";
 
-/// macOS minimum is not authored in `src-tauri/tauri.conf.json`. Tauri 2.11.5's
+/// macOS minimum is not authored in `src-tauri/tauri.conf.json`. Tauri 2.12.7's
 /// supported desktop floor is macOS 10.15. Do not raise it to satisfy Opal.
 pub const OPTN_MACOS_DEPLOYMENT_TARGET: &str = "10.15";
 

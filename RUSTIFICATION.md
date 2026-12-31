@@ -453,7 +453,7 @@ mode explicitly.
 ### Shipping surfaces, as recorded
 
 - OPTN iOS 14.0: `ios/App/App.xcodeproj/project.pbxproj` and `ios/App/Podfile`
-- OPTN macOS 10.15: Tauri 2.11.5 default; unset in `src-tauri/tauri.conf.json`
+- OPTN macOS 10.15: Tauri 2.12.7 default; unset in `src-tauri/tauri.conf.json`
 - Opal `v0.4.1` / `develop`: macOS 26 / iOS 26 (Swift tools 6.2 tagged, 6.4 develop)
 
 Do not raise OPTN minimums to satisfy Opal. Do not route production secrets

@@ -276,6 +276,7 @@ describe.skipIf(!enabled)('RPA on chipnet', () => {
         txid: txid as string,
         vout: matches[0].outputIndex,
         satoshis: BigInt(paySats),
+        lockingBytecode: binToHex(stealthSource.lockingBytecode),
         unlocker: new SignatureTemplate(
           spendPrivkey,
           SighashType.SIGHASH_ALL

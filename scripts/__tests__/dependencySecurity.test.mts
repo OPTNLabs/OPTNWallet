@@ -241,3 +241,74 @@ it('installs no elliptic: crypto-browserify is the throwing stand-in', () => {
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
 });
+
+it('rejects a block whose transaction list was padded with a duplicate', () => {
+  // GHSA-8vv3-6qpc-gpw6: bitcoinjs-lib 6.0.0-6.1.7 (reached only through the
+  // Ledger libraries) accepted [A, B, C, C] for a block committing to
+  // [A, B, C], since both lists hash to the same merkle root.
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      String.raw`
+        const assert = require('node:assert/strict');
+        const { Block, Transaction } = require('bitcoinjs-lib');
+        const spend = (byte) => {
+          const tx = new Transaction();
+          tx.addInput(Buffer.alloc(32, byte), 0);
+          tx.addOutput(Buffer.from('6a', 'hex'), 0);
+          return tx;
+        };
+        const honest = [spend(1), spend(2), spend(3)];
+        const forged = [...honest, honest[2]];
+        const root = Block.calculateMerkleRoot(honest);
+        assert.deepEqual(Block.calculateMerkleRoot(forged), root);
+        const block = (transactions) =>
+          Object.assign(new Block(), { merkleRoot: root, transactions });
+        assert.equal(block(honest).checkTxRoots(), true);
+        assert.equal(block(forged).checkTxRoots(), false);
+      `,
+    ],
+    { cwd: repoRoot, encoding: 'utf8', timeout: 10_000 }
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status, result.stderr).toBe(0);
+});
+
+it('loads the overridden ESM-only parse5, domutils and plist from their CommonJS callers', () => {
+  // The overrides cross a major version that dropped CommonJS, while cheerio
+  // and @capacitor/cli still require() them, the latter also by default import.
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      `
+        const assert = require('node:assert/strict');
+        const { createRequire } = require('node:module');
+        const from = name => createRequire(process.cwd() + '/node_modules/' + name + '/package.json');
+        const cheerio = from('webdriverio')('cheerio');
+        assert.equal(cheerio.load('<p>a &amp; b</p>')('p').text(), 'a & b');
+        const $ = cheerio.load('<ul><li class="x">1</li><li><b>2</b></li></ul>');
+        assert.equal($('ul > li:nth-child(2) b').closest('li').prev('.x').text(), '1');
+        $('li.x').remove();
+        assert.equal($('ul').html(), '<li><b>2</b></li>');
+        // The calls webdriverio getHTML() makes.
+        const page = cheerio.load('<body><!-- c --><p data-id="1">t</p></body>');
+        page('[data-id="1"]').append('<template><i>s</i></template>');
+        page('body').contents().filter((_, node) => node.type === 'comment').remove();
+        assert.equal(page('body').html(), '<p data-id="1">t<template><i>s</i></template></p>');
+        const xml = cheerio.load('<a><b>1</b></a>', { xmlMode: true });
+        assert.equal(xml.xml('b'), '<b>1</b>');
+        const capacitor = from('@capacitor/cli');
+        const plist = capacitor('plist');
+        const viaDefault = capacitor('tslib').__importDefault(plist).default;
+        const entries = { NAME: 'OPTN', FLAG: true };
+        assert.deepEqual({ ...plist.parse(plist.build(entries)) }, entries);
+        assert.deepEqual({ ...viaDefault.parse(plist.build(entries)) }, entries);
+      `,
+    ],
+    { cwd: repoRoot, encoding: 'utf8', timeout: 10_000 }
+  );
+  expect(result.error).toBeUndefined();
+  expect(result.status, result.stderr).toBe(0);
+});
